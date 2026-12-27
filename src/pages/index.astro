@@ -1,16 +1,73 @@
 ---
+import Layout from '../layouts/Layout.astro';
+import { loadAllGlassData } from '../lib/supabase';
+
+const { items } = await loadAllGlassData();
+const modelCount = items.length;
+const gwCount = new Set(items.map((i) => i.glassworks).filter(Boolean)).size;
+const uvCount = items.filter((i) => i.uvReactive).length;
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout>
+  <section class="fade-in py-2 sm:py-4">
+    <div class="space-y-5 max-w-3xl mb-12">
+      <p class="text-gold font-semibold text-sm tracking-wide">
+        Glass Atlas — Katalóg československého skla
+      </p>
+      <h1 class="font-display text-cream text-5xl sm:text-7xl lg:text-[5.25rem] leading-[0.96] tracking-tight">
+        Československé<br />autorské sklo
+      </h1>
+      <p class="text-cream/80 text-base max-w-xl leading-relaxed">
+        Všeobecný porovnávací archív tvarov, rozmerov, vzorov a sklární. Over si, čo máš doma – vyfiltruj podľa dekády, výšky či UV reakcie.
+      </p>
+      <div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs sm:text-sm text-cream/75">
+        <span class="bg-forest-light/90 border border-forest-hover rounded-full px-3.5 py-1.5">
+          <strong class="text-gold">{modelCount}</strong> modelov
+        </span>
+        <span class="bg-forest-light/90 border border-forest-hover rounded-full px-3.5 py-1.5">
+          <strong class="text-gold">{gwCount}</strong> sklární
+        </span>
+        <span class="bg-forest-light/90 border border-uv/35 rounded-full px-3.5 py-1.5">
+          <strong class="text-uv">{uvCount}</strong> UV reaktívnych
+        </span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      {items.map((item) => (
+        <a
+          href={`/sklo/${item.id}/`}
+          class="bg-forest-light border border-forest-hover hover:border-gold/60 rounded-2xl overflow-hidden shadow-lg flex flex-col transition hover:-translate-y-0.5"
+        >
+          <div class="aspect-square bg-forest overflow-hidden flex items-center justify-center relative">
+            <img
+              src={item.image}
+              alt={`${item.author} – ${item.model_code}`}
+              loading="lazy"
+              class="w-full h-full object-contain"
+            />
+            {item.uvReactive && (
+              <span class="absolute top-2.5 right-2.5 bg-forest/85 text-uv border border-uv/50 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                UV
+              </span>
+            )}
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
+            <div>
+              <p class="text-[10px] text-cream/60 truncate">
+                {item.glassworks}
+                {item.year ? ` • ${item.year}` : ''}
+                {item.height_cm ? ` • ${item.height_cm} cm` : ''}
+              </p>
+              <h2 class="font-display text-lg text-gold truncate">{item.author}</h2>
+              <p class="text-xs text-cream/85 truncate">Vzor: {item.model_code || '—'}</p>
+            </div>
+            <div class="flex items-center justify-end pt-2 border-t border-forest/60">
+              <span class="text-[11px] font-semibold text-gold">Detail &gt;</span>
+            </div>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+</Layout>

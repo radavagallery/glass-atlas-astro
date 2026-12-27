@@ -1,0 +1,82 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonical?: string;
+  ogImage?: string;
+}
+
+const {
+  title = 'Glass Atlas – Československé hutné sklo',
+  description = 'Informačný a porovnávací archív československého autorského a hutného skla. Vyfiltruj podľa sklárne, dekády, výšky či UV reakcie.',
+  canonical = Astro.url.href,
+  ogImage = '',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:site_name" content="Glass Atlas" />
+    <meta property="og:locale" content="sk_SK" />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="antialiased selection:bg-gold selection:text-forest">
+    <header class="sticky top-0 z-40 bg-forest/95 backdrop-blur-md border-b border-forest-light">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:h-20 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4">
+        <a href="/" class="group inline-flex items-center gap-3 text-left shrink-0 focus:outline-none">
+          <span
+            style="font-family: 'Cormorant Garamond', Georgia, serif;"
+            class="text-[#ebe2cd] group-hover:text-gold text-2xl sm:text-[1.7rem] font-semibold tracking-[0.04em] leading-none transition"
+          >
+            Glass Atlas
+          </span>
+        </a>
+
+        <nav class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <a
+            href="/"
+            class="bg-forest-light hover:bg-forest-hover text-cream hover:text-gold border border-forest-hover text-xs sm:text-sm font-medium px-3.5 py-2 rounded-full transition"
+          >
+            Katalóg
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <slot />
+    </main>
+
+    <footer class="border-t border-forest-light py-6 mt-auto">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/60">
+        <p>© Glass Atlas — Informačný a porovnávací archív československého skla.</p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #0f241c;
+  --color-forest-light: #152e25;
+  --color-forest-hover: #1f4034;
+  --color-gold: #d4a34b;
+  --color-gold-hover: #e2b561;
+  --color-cream: #f4f1ea;
+  --color-cream-hover: #fbf9f5;
+  --color-uv: #39ff14;
+
+  --font-display: "Anton", sans-serif;
+  --font-serif-brand: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", sans-serif;
+}
+
+body {
+  background-color: #0f241c;
+  color: #f4f1ea;
+  font-family: "Inter", sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0f241c;
+}
+::-webkit-scrollbar-thumb {
+  background: #152e25;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d4a34b;
+}
+
+.main-photo-box,
+.variant-thumb {
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #152e25;
+}
+
+.main-photo-box img,
+.variant-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.variant-size {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.variant-meta {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
