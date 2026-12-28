@@ -21,14 +21,8 @@ const jsonResponse = (data: unknown, status = 200) =>
     },
   });
 
-const getRuntimeEnv = (locals: unknown): RuntimeEnv => {
-  const fromLocals = (locals as { runtime?: { env?: RuntimeEnv } } | undefined)
-    ?.runtime?.env;
-  if (fromLocals && typeof fromLocals === "object") {
-    return fromLocals;
-  }
-  return (cfEnv as RuntimeEnv | undefined) ?? ({} as RuntimeEnv);
-};
+const getRuntimeEnv = (): RuntimeEnv =>
+  (cfEnv as RuntimeEnv | undefined) ?? ({} as RuntimeEnv);
 
 const getEnvValue = (runtimeEnv: RuntimeEnv, key: string): string => {
   const fromRuntime = runtimeEnv[key];
@@ -74,8 +68,8 @@ export const OPTIONS: APIRoute = async () =>
     },
   });
 
-export const POST: APIRoute = async ({ request, locals }) => {
-  const runtimeEnv = getRuntimeEnv(locals);
+export const POST: APIRoute = async ({ request }) => {
+  const runtimeEnv = getRuntimeEnv();
   const secret = getEnvValue(runtimeEnv, "ADMIN_UPLOAD_TOKEN");
   const authHeader = request.headers.get("authorization") || "";
 
@@ -118,11 +112,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const folder = sanitizeFolder(String(formData.get("folder") || "items"));
   const key = `${folder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
   const body = new Uint8Array(await file.arrayBuffer());
+  const contentType = file.type || `image/${ext === "jpg" ? "jpeg" : ext}`;
 
   try {
     await bucket.put(key, body, {
       httpMetadata: {
-        contentType: file.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+        contentType,
         cacheControl: "public, max-age=31536000, immutable",
       },
     });
