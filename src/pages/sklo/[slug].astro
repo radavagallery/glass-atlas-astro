@@ -2,6 +2,8 @@
 import Layout from '../../layouts/Layout.astro';
 import { loadAllGlassData } from '../../lib/supabase';
 
+export const prerender = true;
+
 export async function getStaticPaths() {
   const { items } = await loadAllGlassData();
   return items.map((item) => ({

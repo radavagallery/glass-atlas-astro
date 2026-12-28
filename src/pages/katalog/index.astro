@@ -1,0 +1,88 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { loadAllGlassData } from '../../lib/supabase';
+
+const { items } = await loadAllGlassData();
+const modelCount = items.length;
+const gwCount = new Set(items.map((i) => i.glassworks).filter(Boolean)).size;
+const uvCount = items.filter((i) => i.uvReactive).length;
+
+const fallbackSvg =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 460"><defs><linearGradient id="g_vase" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#5bb822"/><stop offset="100%" stop-color="#19540a"/></linearGradient></defs><rect width="400" height="460" rx="24" fill="#152e25"/><ellipse cx="200" cy="365" rx="72" ry="14" fill="#000000" opacity="0.45"/><rect x="136" y="75" width="128" height="285" rx="18" fill="url(#g_vase)" stroke="#ffffff" stroke-opacity="0.28" stroke-width="2"/><ellipse cx="200" cy="79" rx="60" ry="9" fill="#ffffff" opacity="0.22"/><text x="200" y="422" text-anchor="middle" fill="#f4f1ea" font-family="Inter, sans-serif" font-size="16" opacity="0.9">Fotka chýba</text></svg>`
+  );
+---
+
+<Layout title="Katalóg – Glass Atlas">
+  <section class="fade-in mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-forest-light pb-6">
+    <div>
+      <p class="text-gold font-semibold text-xs uppercase tracking-widest mb-1">
+        Glass Atlas
+      </p>
+      <h1 data-i18n="footerCatalog" class="font-display text-4xl sm:text-5xl text-cream tracking-tight">
+        Katalóg
+      </h1>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-cream/75">
+      <span class="bg-forest-light/90 border border-forest-hover rounded-full px-3.5 py-1.5">
+        <strong class="text-gold">{modelCount}</strong> <span data-i18n="statModels">modelov</span>
+      </span>
+      <span class="bg-forest-light/90 border border-forest-hover rounded-full px-3.5 py-1.5">
+        <strong class="text-gold">{gwCount}</strong> <span data-i18n="statGlassworks">sklární</span>
+      </span>
+      <span class="bg-forest-light/90 border border-uv/35 rounded-full px-3.5 py-1.5">
+        <strong class="text-uv">{uvCount}</strong> <span data-i18n="statUv">UV reaktívnych</span>
+      </span>
+    </div>
+  </section>
+
+  <!-- MRIEŽKA KATALÓGU -->
+  <section id="katalog">
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      {items.map((item) => {
+        const imgSrc = item.thumbImage || item.image || fallbackSvg;
+        const fullSrc = item.image || '';
+        return (
+          <a
+            href={`/sklo/${item.id}/`}
+            class="bg-forest-light border border-forest-hover hover:border-gold/60 rounded-2xl overflow-hidden shadow-lg flex flex-col transition hover:-translate-y-0.5"
+          >
+            <div class="aspect-square bg-forest overflow-hidden flex items-center justify-center relative">
+              <img
+                src={imgSrc}
+                data-full-src={fullSrc}
+                onerror={`if(this.dataset.fullSrc && this.src!==this.dataset.fullSrc){this.src=this.dataset.fullSrc;}else{this.onerror=null;this.src='${fallbackSvg}';}`}
+                alt={`${item.author} – ${item.model_code}`}
+                loading="lazy"
+                class="w-full h-full object-contain"
+              />
+              {item.uvReactive && (
+                <span class="absolute top-2.5 right-2.5 bg-forest/85 text-uv border border-uv/50 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  UV
+                </span>
+              )}
+            </div>
+            <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                <p class="text-[10px] text-cream/60 truncate">
+                  {item.glassworks}
+                  {item.year ? ` • ${item.year}` : ''}
+                  {item.height_cm ? ` • ${item.height_cm} cm` : ''}
+                </p>
+                <h2 class="font-display text-lg text-gold truncate">{item.author}</h2>
+                <p class="text-xs text-cream/85 truncate">
+                  <span data-i18n="patternPrefix">Vzor</span>: {item.model_code || '—'}
+                </p>
+              </div>
+              <div class="flex items-center justify-end pt-2 border-t border-forest/60">
+                <span data-i18n="detailBtn" class="text-[11px] font-semibold text-gold">Detail &gt;</span>
+              </div>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </section>
+</Layout>

@@ -7,6 +7,8 @@ const supabaseHeaders = {
   "Content-Type": "application/json",
 };
 
+const asArray = <T = any>(val: unknown): T[] => (Array.isArray(val) ? val : []);
+
 export async function loadAllGlassData() {
   const [
     itemsRes,
@@ -38,21 +40,23 @@ export async function loadAllGlassData() {
     cataloguesRaw,
     pagesRaw,
     pageItemsRaw,
-  ] = await Promise.all([
-    itemsRes.json(),
-    variantsRes.json(),
-    designersRes.json(),
-    glassworksRes.json(),
-    cataloguesRes.json(),
-    pagesRes.json(),
-    pageItemsRes.json(),
-  ]);
+  ] = (
+    await Promise.all([
+      itemsRes.json(),
+      variantsRes.json(),
+      designersRes.json(),
+      glassworksRes.json(),
+      cataloguesRes.json(),
+      pagesRes.json(),
+      pageItemsRes.json(),
+    ])
+  ).map(asArray);
 
-  const designerById = Object.fromEntries((designersRaw || []).map((d: any) => [d.id, d.name]));
-  const glassworkById = Object.fromEntries((glassworksRaw || []).map((g: any) => [g.id, g.name]));
+  const designerById = Object.fromEntries(designersRaw.map((d: any) => [d.id, d.name]));
+  const glassworkById = Object.fromEntries(glassworksRaw.map((g: any) => [g.id, g.name]));
 
-  const items = (itemsRaw || []).map((item: any) => {
-    const itemVariants = (variantsRaw || []).filter((v: any) => v.item_id === item.id);
+  const items = itemsRaw.map((item: any) => {
+    const itemVariants = variantsRaw.filter((v: any) => v.item_id === item.id);
     const mainVar = itemVariants[0] || {};
     return {
       id: item.id,
@@ -63,6 +67,7 @@ export async function loadAllGlassData() {
       year: item.year_period || "",
       note: item.note || { sk: "", en: "", cs: "" },
       image: mainVar.image_url || "",
+      thumbImage: mainVar.thumb_url || mainVar.image_url || "",
       color: mainVar.color || "",
       height_cm: mainVar.height_cm || null,
       dimensions: mainVar.dimensions || "",
@@ -76,10 +81,10 @@ export async function loadAllGlassData() {
 
   return {
     items,
-    designers: designersRaw || [],
-    glassworks: glassworksRaw || [],
-    catalogues: cataloguesRaw || [],
-    pages: pagesRaw || [],
-    pageItems: pageItemsRaw || [],
+    designers: designersRaw,
+    glassworks: glassworksRaw,
+    catalogues: cataloguesRaw,
+    pages: pagesRaw,
+    pageItems: pageItemsRaw,
   };
 }
