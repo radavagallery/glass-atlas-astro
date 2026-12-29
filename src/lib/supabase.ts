@@ -64,16 +64,25 @@ export async function loadAllGlassData() {
     ])
   ).map(asArray);
 
-  const designerById = Object.fromEntries(designersRaw.map((d: any) => [d.id, d.name]));
-  const glassworkById = Object.fromEntries(glassworksRaw.map((g: any) => [g.id, g.name]));
-  const seriesById = new Map(seriesRaw.map((s: any) => [s.id, s]));
+  const designerById = new Map(designersRaw.map((d: any) => [String(d.id), d.name]));
+  const glassworkById = new Map(glassworksRaw.map((g: any) => [String(g.id), g.name]));
+  const seriesById = new Map(seriesRaw.map((s: any) => [String(s.id), s]));
+
+  const variantsByItemId = new Map<string, any[]>();
+  for (const v of variantsRaw) {
+    if (!v?.item_id) continue;
+    const key = String(v.item_id);
+    const list = variantsByItemId.get(key) || [];
+    list.push(v);
+    variantsByItemId.set(key, list);
+  }
 
   const items = itemsRaw.map((item: any) => {
-    const itemVariants = variantsRaw
-      .filter((v: any) => v.item_id === item.id)
+    const itemVariants = (variantsByItemId.get(String(item.id)) || [])
+      .slice()
       .sort((a: any, b: any) => (a?.sort_order ?? 0) - (b?.sort_order ?? 0));
     const mainVar = itemVariants[0] || {};
-    const seriesObj = item.series_id ? seriesById.get(item.series_id) : null;
+    const seriesObj = item.series_id ? seriesById.get(String(item.series_id)) : null;
 
     return {
       id: item.id,
@@ -81,17 +90,17 @@ export async function loadAllGlassData() {
       series_id: item.series_id || null,
       series: seriesObj?.name || item.series || "",
       series_slug: seriesObj?.slug || "",
-      author: designerById[item.designer_id] || "",
-      glassworks: glassworkById[item.glasswork_id] || "",
+      author: designerById.get(String(item.designer_id)) || "",
+      glassworks: glassworkById.get(String(item.glasswork_id)) || "",
       shape: item.category || "",
       year: item.year_period || "",
       note: item.note || { sk: "", en: "", cs: "" },
       image: mainVar.image_url || "",
       thumbImage: mainVar.thumb_url || mainVar.image_url || "",
       color: mainVar.color || "",
-      height_cm: mainVar.height_cm || null,
+      height_cm: mainVar.height_cm ?? null,
       dimensions: mainVar.dimensions || "",
-      uvReactive: mainVar.uv_reactive || false,
+      uvReactive: Boolean(mainVar.uv_reactive),
       uvImage: mainVar.uv_image_url || "",
       uvNote: mainVar.uv_note || "",
       bottomImage: mainVar.bottom_image_url || "",
