@@ -1,0 +1,19 @@
+{
+  // ...
+  "images": {
+    "binding": "IMAGES"
+  },
+  "r2_buckets": [
+    {
+      "binding": "R2_BUCKET",
+      "bucket_name": "glassatlas-photos"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "7995b1a734b54a7aacab53f61670c81f"
+    }
+  ],
+  // ...
+}
