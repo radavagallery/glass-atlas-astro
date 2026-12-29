@@ -5,25 +5,45 @@ import { loadAllGlassData } from '../../lib/supabase';
 export const prerender = true;
 
 export async function getStaticPaths() {
+  const pickUvUrl = (candidate: any, dayImage: any) => {
+    const uv = String(candidate || '').trim();
+    const day = String(dayImage || '').trim();
+    if (!uv || uv === day) return '';
+    return uv;
+  };
+
   const { items, catalogues, pages, pageItems, variants } = await loadAllGlassData();
 
-  const catalogueById = new Map((catalogues || []).map((c: any) => [c.id, c]));
-  const pageById = new Map((pages || []).map((p: any) => [p.id, p]));
+  const catalogueById = new Map((catalogues || []).map((c: any) => [String(c.id), c]));
+  const pageById = new Map((pages || []).map((p: any) => [String(p.id), p]));
+
+  const variantsByItemId = new Map<string, any[]>();
+  for (const v of variants || []) {
+    if (!v?.item_id) continue;
+    const key = String(v.item_id);
+    const list = variantsByItemId.get(key) || [];
+    list.push(v);
+    variantsByItemId.set(key, list);
+  }
 
   const linksByItemId = new Map<string, Array<{ label: string; href: string }>>();
   for (const pi of pageItems || []) {
     if (!pi?.item_id) continue;
-    const page = pageById.get(pi.page_id || pi.catalogue_page_id);
-    const cat = catalogueById.get(pi.catalogue_id || page?.catalogue_id);
-    const label = [cat?.name || cat?.title, page?.page_number ? `str. ${page.page_number}` : '']
-      .filter(Boolean)
-      .join(' – ') || 'Katalógový sken';
+    const pageKey = String(pi.page_id ?? pi.catalogue_page_id ?? '');
+    const page = pageById.get(pageKey);
+    const catKey = String(pi.catalogue_id ?? page?.catalogue_id ?? '');
+    const cat = catalogueById.get(catKey);
+    const label =
+      [cat?.name || cat?.title, page?.page_number ? `str. ${page.page_number}` : '']
+        .filter(Boolean)
+        .join(' – ') || 'Katalógový sken';
     const href = page?.id ? `/katalog/sken/${page.id}/` : '/katalog/';
-    const arr = linksByItemId.get(pi.item_id) || [];
+    const itemKey = String(pi.item_id);
+    const arr = linksByItemId.get(itemKey) || [];
     if (!arr.some((x) => x.label === label && x.href === href)) {
       arr.push({ label, href });
     }
-    linksByItemId.set(pi.item_id, arr);
+    linksByItemId.set(itemKey, arr);
   }
 
   const seriesSiblingsMap = new Map<string, any[]>();
@@ -35,20 +55,52 @@ export async function getStaticPaths() {
     seriesSiblingsMap.set(key, list);
   }
 
+  const compareStableItems = (a: any, b: any) => {
+    const modelCmp = String(a.model_code || '').localeCompare(String(b.model_code || ''), 'sk', {
+      numeric: true,
+      sensitivity: 'base',
+    });
+    if (modelCmp !== 0) return modelCmp;
+    const authorCmp = String(a.author || '').localeCompare(String(b.author || ''), 'sk', {
+      sensitivity: 'base',
+    });
+    if (authorCmp !== 0) return authorCmp;
+    return String(a.id || '').localeCompare(String(b.id || ''), 'sk', {
+      numeric: true,
+      sensitivity: 'base',
+    });
+  };
+
   return items.map((item: any) => {
-    const rawVars = (variants || []).filter((v: any) => v.item_id === item.id);
+    const rawVars = (variantsByItemId.get(String(item.id)) || [])
+      .slice()
+      .sort((a: any, b: any) => {
+        const orderCmp = (a?.sort_order ?? 0) - (b?.sort_order ?? 0);
+        if (orderCmp !== 0) return orderCmp;
+        return String(a?.id ?? '').localeCompare(String(b?.id ?? ''), 'sk', {
+          numeric: true,
+          sensitivity: 'base',
+        });
+      });
+
+    const itemUvImage = pickUvUrl(item.uv_image ?? item.uvImage ?? item.uv_url, item.image);
+
     const variantCards = rawVars.length
-      ? rawVars.map((v: any, idx: number) => ({
-          id: v.id || `var-${idx}`,
-          label: v.height_cm ? `${v.height_cm} cm` : v.label || `Variant ${idx + 1}`,
-          meta: [v.year || item.year, v.color].filter(Boolean).join(' • '),
-          image: v.thumb_url || v.image_url || item.image,
-          fullImage: v.image_url || item.image,
-          color: v.color || item.color || '',
-          height_cm: v.height_cm || item.height_cm || '',
-          dimensions: v.dimensions || item.dimensions || '',
-          year: v.year || item.year || '',
-        }))
+      ? rawVars.map((v: any, idx: number) => {
+          const fullImage = v.image_url || item.image;
+          return {
+            id: v.id || `var-${idx}`,
+            label: v.height_cm ? `${v.height_cm} cm` : v.label || `Variant ${idx + 1}`,
+            meta: [v.year || item.year, v.color].filter(Boolean).join(' • '),
+            image: v.thumb_url || v.image_url || item.image,
+            fullImage,
+            uvImage: pickUvUrl(v.uv_image ?? v.uvImage ?? v.uv_url, fullImage),
+            color: v.color || item.color || '',
+            height_cm: v.height_cm ?? item.height_cm ?? '',
+            dimensions: v.dimensions || item.dimensions || '',
+            year: v.year || item.year || '',
+          };
+        })
       : [
           {
             id: 'main',
@@ -56,8 +108,9 @@ export async function getStaticPaths() {
             meta: [item.year, item.color].filter(Boolean).join(' • '),
             image: item.thumbImage || item.image,
             fullImage: item.image,
+            uvImage: itemUvImage,
             color: item.color || '',
-            height_cm: item.height_cm || '',
+            height_cm: item.height_cm ?? '',
             dimensions: item.dimensions || '',
             year: item.year || '',
           },
@@ -65,55 +118,82 @@ export async function getStaticPaths() {
 
     const key = String(item.series_id || item.series || '').trim().toLowerCase();
     const seriesItems = key
-      ? (seriesSiblingsMap.get(key) || []).filter((other: any) => other.id !== item.id)
+      ? (seriesSiblingsMap.get(key) || []).slice().sort(compareStableItems)
       : [];
 
     return {
-      params: { slug: item.id },
+      params: { slug: String(item.id) },
       props: {
         item,
+        itemUvImage,
         variantCards,
         seriesItems,
-        catalogueLinks: linksByItemId.get(item.id) || [],
+        catalogueLinks: linksByItemId.get(String(item.id)) || [],
       },
     };
   });
 }
 
-const { item, variantCards, seriesItems, catalogueLinks } = Astro.props;
+const { item, itemUvImage = '', variantCards, seriesItems, catalogueLinks } = Astro.props;
+const modelLabel = item.model_code || item.id || '—';
 const title = `${[item.author, item.model_code ? `vzor ${item.model_code}` : '', item.glassworks].filter(Boolean).join(' – ')} | Glass Atlas`;
 const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${item.model_code || ''}`).slice(0, 155);
+
+const cleanDims =
+  item.dimensions &&
+  item.height_cm &&
+  item.dimensions.toLowerCase().replace(/\s+/g, '') === `výška${String(item.height_cm).toLowerCase()}cm`
+    ? ''
+    : item.dimensions || '';
+
+const getSiblingHeightLabel = (sib: any) => {
+  const h = sib?.height_cm ?? sib?.allVariants?.[0]?.height_cm;
+  if (h) return `${h} cm`;
+  return sib?.dimensions || '';
+};
+
+const showUvSwitchInitially = Boolean(itemUvImage);
 ---
 
 <Layout title={title} description={desc} ogImage={item.image}>
-  <section class="fade-in py-4 pb-20">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-      <a
-        href="/katalog/"
-        class="inline-flex items-center gap-2 bg-forest-light hover:bg-forest-hover text-gold hover:text-gold-hover border border-gold/50 hover:border-gold font-semibold text-sm sm:text-base px-5 py-2.5 rounded-full transition shadow-md"
-      >
-        &larr; Späť na katalóg
-      </a>
-    </div>
+  <section class="fade-in pt-1 pb-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- ĽAVÝ STĹPEC: SPÄŤ + METADÁTA + SKENY + STATICKÁ MRIEŽKA SÉRIE (VRÁTANE AKTUÁLNEHO KUSU) -->
+      <div class="lg:col-span-5 space-y-3">
+        <div>
+          <a
+            href="/katalog/"
+            class="inline-flex items-center gap-2 bg-forest-light hover:bg-forest-hover text-gold hover:text-gold-hover border border-gold/50 hover:border-gold font-semibold text-sm px-4 py-1.5 rounded-full transition"
+          >
+            &larr; Späť na katalóg
+          </a>
+        </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-      <div class="lg:col-span-5 space-y-5">
-        <p class="text-gold font-semibold text-sm">{item.glassworks}</p>
-        <h1 class="font-display text-3xl sm:text-4xl text-gold">{item.author}</h1>
-        <p class="text-sm text-cream/90">
-          Vzor: <strong>{item.model_code || '—'}</strong> • Rok: <strong id="detail-year">{item.year || '—'}</strong>
-        </p>
+        <div class="space-y-0.5">
+          <p class="text-gold font-semibold text-xs uppercase tracking-wider">{item.glassworks}</p>
+          <h1 class="font-display text-3xl sm:text-4xl text-gold leading-tight">{item.author}</h1>
+        </div>
 
-        <p id="detail-color-height" class="text-sm text-cream/85">
-          {item.color && <>Farba: <strong id="detail-color">{item.color}</strong></>}
-          {item.color && item.height_cm && ' • '}
-          {item.height_cm && <>Výška: <strong id="detail-height">{item.height_cm} cm</strong></>}
-        </p>
-
-        <p id="detail-dimensions" class="text-sm text-cream/85">{item.dimensions || ''}</p>
+        <div class="text-sm text-cream/90 space-y-1">
+          <p>
+            Vzor: <strong>{item.model_code || '—'}</strong> • Rok: <strong id="detail-year">{item.year || '—'}</strong>
+          </p>
+          <p id="detail-color-height" class="text-cream/85">
+            <span data-color-wrap class={item.color ? '' : 'hidden'}>
+              Farba: <strong id="detail-color">{item.color || ''}</strong>
+            </span>
+            <span data-sep-wrap class={item.color && item.height_cm ? '' : 'hidden'}> • </span>
+            <span data-height-wrap class={item.height_cm ? '' : 'hidden'}>
+              Výška: <strong id="detail-height">{item.height_cm ? `${item.height_cm} cm` : ''}</strong>
+            </span>
+          </p>
+          <p id="detail-dimensions" class={`text-xs text-cream/75 ${cleanDims ? '' : 'hidden'}`}>
+            {cleanDims}
+          </p>
+        </div>
 
         {item.uvReactive && item.uvNote && (
-          <p class="text-xs text-uv bg-forest-light border border-uv/30 rounded-xl px-3 py-2 inline-block">
+          <p class="text-xs text-uv bg-forest-light border border-uv/30 rounded-xl px-3 py-1.5 inline-block">
             <strong>UV reakcia:</strong> {item.uvNote}
           </p>
         )}
@@ -122,17 +202,16 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
           <p class="text-sm text-cream/80 leading-relaxed">{item.note.sk}</p>
         )}
 
-        <!-- 1. KATALÓGOVÉ SKENY -->
         {catalogueLinks.length > 0 && (
-          <div class="pt-2 space-y-2">
-            <p class="text-[11px] uppercase tracking-wider text-cream/55 font-semibold">
-              Zobraziť v katalógovom skene
+          <div class="pt-0.5 space-y-1.5">
+            <p class="text-[10px] uppercase tracking-wider text-cream/55 font-semibold">
+              Katalógový sken
             </p>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-1.5">
               {catalogueLinks.map((lnk: any) => (
                 <a
                   href={lnk.href}
-                  class="text-xs bg-forest-light hover:bg-forest-hover border border-gold/40 text-gold rounded-xl px-3 py-1.5 transition"
+                  class="text-xs bg-forest-light hover:bg-forest-hover border border-gold/40 text-gold rounded-lg px-2.5 py-1 transition"
                 >
                   {lnk.label}
                 </a>
@@ -141,72 +220,157 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
           </div>
         )}
 
-        <!-- 2. VARIANTY MODELU (FAREBNÉ / ROZMEROVÉ) -->
-        {variantCards.length > 1 && (
-          <div class="pt-2 space-y-2.5">
-            <p class="text-[11px] uppercase tracking-wider text-cream/65 font-semibold">
-              Varianty modelu {item.model_code || ''} ({variantCards.length})
+        {seriesItems.length > 0 && (
+          <div class="space-y-2.5 pt-1">
+            <p class="text-xs uppercase tracking-wider text-cream/75 font-semibold">
+              Varianty modelu {modelLabel} ({seriesItems.length})
             </p>
-            <div class="grid grid-cols-3 gap-2.5">
-              {variantCards.map((v: any, i: number) => (
-                <button
-                  type="button"
-                  data-variant-btn
-                  data-img={v.fullImage}
-                  data-color={v.color}
-                  data-height={v.height_cm}
-                  data-dimensions={v.dimensions}
-                  data-year={v.year}
-                  class={`text-left bg-forest-light border rounded-2xl overflow-hidden transition cursor-pointer ${
-                    i === 0 ? 'border-gold ring-1 ring-gold/50' : 'border-forest-hover hover:border-gold/60'
-                  }`}
-                >
-                  <div class="aspect-square bg-forest overflow-hidden">
-                    <img src={v.image} alt={v.label} class="w-full h-full object-contain" loading="lazy" />
-                  </div>
-                  <div class="p-2">
-                    <p class="text-xs font-semibold text-cream truncate">{v.label}</p>
-                    <p class="text-[10px] text-cream/60 truncate">{v.meta}</p>
-                  </div>
-                </button>
-              ))}
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {seriesItems.map((sib: any) => {
+                const isCurrent = String(sib.id) === String(item.id);
+                const heightLabel = getSiblingHeightLabel(sib);
+                return (
+                  <a
+                    href={`/sklo/${sib.id}/`}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    title={`${sib.author}${sib.model_code ? ` – vzor ${sib.model_code}` : ''}${heightLabel ? ` (${heightLabel})` : ''}`}
+                    class={`group bg-forest border-2 rounded-xl overflow-hidden transition flex flex-col ${
+                      isCurrent
+                        ? 'border-gold shadow-lg shadow-gold/15'
+                        : 'border-forest-hover hover:border-gold/80'
+                    }`}
+                  >
+                    <div class="relative aspect-square bg-forest-light/40 overflow-hidden p-1.5">
+                      <img
+                        src={sib.thumbImage || sib.image}
+                        alt={`${sib.author} – ${sib.model_code}`}
+                        class="w-full h-full object-contain group-hover:scale-[1.03] transition"
+                        loading="lazy"
+                      />
+                      {isCurrent && (
+                        <span class="absolute top-1.5 left-1.5 text-[9.5px] font-bold uppercase tracking-wide bg-gold text-forest rounded-md px-1.5 py-0.5 shadow">
+                          Aktuálny
+                        </span>
+                      )}
+                      {heightLabel && (
+                        <span class="absolute bottom-1.5 right-1.5 text-[11px] font-bold bg-forest/95 text-gold border border-gold/80 rounded-md px-2 py-0.5 shadow-md">
+                          {heightLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div class="px-2 py-2 border-t border-forest-hover/70 bg-forest-light/25">
+                      <p class="text-[11px] font-semibold text-gold truncate">{sib.author || 'Autor neznámy'}</p>
+                      <div class="flex items-center justify-between gap-1 mt-0.5">
+                        <p class="text-[10px] text-cream/80 truncate">
+                          {sib.model_code ? `Vzor ${sib.model_code}` : sib.glassworks || 'Model'}
+                        </p>
+                        {heightLabel && (
+                          <span class="text-[10px] font-bold text-cream shrink-0">
+                            {heightLabel}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
 
-      <div class="lg:col-span-7 space-y-6">
-        <div class="bg-forest-light/40 border border-forest-hover rounded-3xl p-4 sm:p-6 flex items-center justify-center">
-          <div class="main-photo-box w-full max-w-[380px] shadow-2xl border border-forest-hover">
-            <img id="detail-main-img" src={item.image} alt={`${item.author} – ${item.model_code}`} />
-          </div>
+      <!-- PRAVÝ STĹPEC: HLAVNÁ FOTKA + UV VYPÍNAČ/ZAPÍNAČ + SLAJDER FAREBNÝCH VARIÁCIÍ -->
+      <div class="lg:col-span-7 space-y-2.5">
+        <div class="relative bg-forest-light/35 border border-forest-hover rounded-2xl p-2.5 sm:p-3 flex items-center justify-center overflow-hidden">
+          {showUvSwitchInitially && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked="false"
+              aria-label="Prepínač UV osvetlenia"
+              data-uv-toggle
+              data-uv-mode="off"
+              data-day-src={item.image}
+              data-uv-src={itemUvImage}
+              class="absolute top-3 right-3 z-10 inline-flex items-center rounded-full border border-gold/75 bg-forest/95 p-0.5 shadow-lg backdrop-blur-sm select-none cursor-pointer transition"
+            >
+              <span
+                data-uv-pill="off"
+                class="px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-wide transition-all duration-200 bg-gold text-forest shadow"
+              >
+                UV
+              </span>
+              <span
+                data-uv-pill="on"
+                class="px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-wide transition-all duration-200 text-uv/80"
+              >
+                UV
+              </span>
+            </button>
+          )}
+
+          <img
+            id="detail-main-img"
+            src={item.image}
+            alt={`${item.author} – ${item.model_code}`}
+            class="!max-h-[340px] sm:!max-h-[370px] w-auto max-w-full object-contain rounded-xl shadow-xl transition-all duration-300 ease-out opacity-100"
+          />
         </div>
 
-        <!-- 3. ĎALŠIE KUSY ZO SÉRIE -->
-        {seriesItems.length > 0 && (
-          <div class="bg-forest-light/50 border border-forest-hover rounded-3xl p-4 sm:p-5 space-y-3">
-            <p class="text-xs uppercase tracking-wider text-gold font-semibold">
-              Ďalšie kusy zo série ({seriesItems.length})
-            </p>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {seriesItems.map((sib: any) => (
-                <a
-                  href={`/sklo/${sib.id}/`}
-                  class="bg-forest border border-forest-hover hover:border-gold/60 rounded-2xl overflow-hidden transition"
+        {variantCards.length > 1 && (
+          <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <p class="text-[11px] uppercase tracking-wider text-gold font-semibold">
+                Farebné variácie modelu {modelLabel} ({variantCards.length})
+              </p>
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-carousel-prev="variants-strip"
+                  data-step="460"
+                  aria-label="Posunúť farebné variácie doľava"
+                  class="w-6 h-6 rounded-full bg-forest border border-forest-hover hover:border-gold text-gold flex items-center justify-center text-xs transition cursor-pointer"
                 >
-                  <div class="aspect-square bg-forest-light/40 overflow-hidden">
-                    <img
-                      src={sib.thumbImage || sib.image}
-                      alt={`${sib.author} – ${sib.model_code}`}
-                      class="w-full h-full object-contain"
-                      loading="lazy"
-                    />
+                  &lsaquo;
+                </button>
+                <button
+                  type="button"
+                  data-carousel-next="variants-strip"
+                  data-step="460"
+                  aria-label="Posunúť farebné variácie doprava"
+                  class="w-6 h-6 rounded-full bg-forest border border-forest-hover hover:border-gold text-gold flex items-center justify-center text-xs transition cursor-pointer"
+                >
+                  &rsaquo;
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="variants-strip"
+              class="flex gap-2 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {variantCards.map((v: any, i: number) => (
+                <button
+                  type="button"
+                  data-variant-btn
+                  data-img={v.fullImage}
+                  data-uv-img={v.uvImage || ''}
+                  data-color={v.color}
+                  data-height={v.height_cm}
+                  data-dimensions={v.dimensions}
+                  data-year={v.year}
+                  class={`snap-start shrink-0 w-[82px] sm:w-[88px] text-left bg-forest border rounded-xl overflow-hidden transition cursor-pointer ${
+                    i === 0 ? 'border-gold ring-1 ring-gold/50' : 'border-forest-hover hover:border-gold/60'
+                  }`}
+                >
+                  <div class="aspect-square bg-forest-light/40 overflow-hidden p-1">
+                    <img src={v.image} alt={v.label} class="w-full h-full object-contain" loading="lazy" />
                   </div>
-                  <div class="p-2.5">
-                    <p class="text-xs font-semibold text-gold truncate">{sib.author}</p>
-                    <p class="text-[10px] text-cream/70 truncate">Vzor: {sib.model_code || '—'}</p>
+                  <div class="px-1.5 py-1">
+                    <p class="text-[10px] font-bold text-gold truncate">{v.label}</p>
+                    <p class="text-[8.5px] text-cream/65 truncate">{v.meta}</p>
                   </div>
-                </a>
+                </button>
               ))}
             </div>
           </div>
@@ -219,10 +383,88 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
 <script>
   const btns = Array.from(document.querySelectorAll('[data-variant-btn]'));
   const mainImg = document.getElementById('detail-main-img');
+  const uvToggle = document.querySelector('[data-uv-toggle]');
+  const uvOffPill = uvToggle?.querySelector('[data-uv-pill="off"]');
+  const uvOnPill = uvToggle?.querySelector('[data-uv-pill="on"]');
+
+  const colorWrap = document.querySelector('[data-color-wrap]');
+  const heightWrap = document.querySelector('[data-height-wrap]');
+  const sepWrap = document.querySelector('[data-sep-wrap]');
   const colorEl = document.getElementById('detail-color');
   const heightEl = document.getElementById('detail-height');
   const dimsEl = document.getElementById('detail-dimensions');
   const yearEl = document.getElementById('detail-year');
+
+  let uvActive = false;
+  let swapTimer = 0;
+
+  const setMainImageSmooth = (nextSrc) => {
+    if (!(mainImg instanceof HTMLImageElement) || !nextSrc) return;
+    if (mainImg.getAttribute('src') === nextSrc) {
+      mainImg.classList.remove('opacity-0');
+      mainImg.classList.add('opacity-100');
+      return;
+    }
+
+    window.clearTimeout(swapTimer);
+    mainImg.classList.remove('opacity-100');
+    mainImg.classList.add('opacity-0');
+
+    swapTimer = window.setTimeout(() => {
+      mainImg.onload = () => {
+        mainImg.classList.remove('opacity-0');
+        mainImg.classList.add('opacity-100');
+      };
+      mainImg.src = nextSrc;
+      if (mainImg.complete) {
+        mainImg.classList.remove('opacity-0');
+        mainImg.classList.add('opacity-100');
+      }
+    }, 130);
+  };
+
+  const syncUvToggle = () => {
+    if (!(uvToggle instanceof HTMLButtonElement)) return;
+    const daySrc = uvToggle.dataset.daySrc || '';
+    const uvSrc = (uvToggle.dataset.uvSrc || '').trim();
+    const hasRealUv = Boolean(uvSrc && uvSrc !== daySrc);
+
+    uvToggle.classList.toggle('hidden', !hasRealUv);
+
+    if (!hasRealUv) {
+      uvActive = false;
+      uvToggle.dataset.uvMode = 'off';
+      uvToggle.setAttribute('aria-checked', 'false');
+      setMainImageSmooth(daySrc);
+      return;
+    }
+
+    uvToggle.dataset.uvMode = uvActive ? 'on' : 'off';
+    uvToggle.setAttribute('aria-checked', String(uvActive));
+
+    if (uvOffPill instanceof HTMLElement) {
+      uvOffPill.className = !uvActive
+        ? 'px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-wide transition-all duration-200 bg-gold text-forest shadow'
+        : 'px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-wide transition-all duration-200 text-cream/65';
+    }
+
+    if (uvOnPill instanceof HTMLElement) {
+      uvOnPill.className = uvActive
+        ? 'px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-wide transition-all duration-200 bg-uv text-forest shadow ring-1 ring-uv/70'
+        : 'px-2.5 py-1 rounded-full text-[10.5px] font-bold tracking-wide transition-all duration-200 text-uv/80';
+    }
+
+    setMainImageSmooth(uvActive ? uvSrc : daySrc);
+  };
+
+  uvToggle?.addEventListener('click', () => {
+    if (!(uvToggle instanceof HTMLButtonElement)) return;
+    const daySrc = uvToggle.dataset.daySrc || '';
+    const uvSrc = (uvToggle.dataset.uvSrc || '').trim();
+    if (!uvSrc || uvSrc === daySrc) return;
+    uvActive = !uvActive;
+    syncUvToggle();
+  });
 
   btns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -230,13 +472,47 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
       btns.forEach((b) => b.classList.remove('border-gold', 'ring-1', 'ring-gold/50'));
       el.classList.add('border-gold', 'ring-1', 'ring-gold/50');
 
-      if (mainImg instanceof HTMLImageElement && el.dataset.img) {
-        mainImg.src = el.dataset.img;
+      const dayImg = el.dataset.img || '';
+      const uvImg = el.dataset.uvImg || '';
+      if (uvToggle instanceof HTMLButtonElement) {
+        uvToggle.dataset.daySrc = dayImg;
+        uvToggle.dataset.uvSrc = uvImg;
       }
-      if (colorEl && el.dataset.color) colorEl.textContent = el.dataset.color;
-      if (heightEl && el.dataset.height) heightEl.textContent = `${el.dataset.height} cm`;
-      if (dimsEl) dimsEl.textContent = el.dataset.dimensions || '';
+      uvActive = false;
+      syncUvToggle();
+
+      const color = el.dataset.color || '';
+      const height = el.dataset.height || '';
+      if (colorEl) colorEl.textContent = color;
+      if (colorWrap) colorWrap.classList.toggle('hidden', !color);
+
+      if (heightEl) heightEl.textContent = height ? `${height} cm` : '';
+      if (heightWrap) heightWrap.classList.toggle('hidden', !height);
+      if (sepWrap) sepWrap.classList.toggle('hidden', !(color && height));
+
+      const rawDims = el.dataset.dimensions || '';
+      const isDupHeight =
+        height && rawDims.toLowerCase().replace(/\s+/g, '') === `výška${height.toLowerCase()}cm`;
+      if (dimsEl) {
+        const nextDims = isDupHeight ? '' : rawDims;
+        dimsEl.textContent = nextDims;
+        dimsEl.classList.toggle('hidden', !nextDims);
+      }
       if (yearEl && el.dataset.year) yearEl.textContent = el.dataset.year;
     });
   });
+
+  document.querySelectorAll('[data-carousel-prev], [data-carousel-next]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const el = /** @type {HTMLElement} */ (btn);
+      const targetId = el.getAttribute('data-carousel-prev') || el.getAttribute('data-carousel-next') || '';
+      const target = document.getElementById(targetId);
+      if (!target) return;
+      const step = Number(el.dataset.step || 320);
+      const dir = el.hasAttribute('data-carousel-prev') ? -1 : 1;
+      target.scrollBy({ left: dir * step, behavior: 'smooth' });
+    });
+  });
+
+  syncUvToggle();
 </script>

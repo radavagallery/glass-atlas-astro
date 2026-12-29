@@ -3,14 +3,27 @@ export interface UploadedAsset {
   url: string;
 }
 
+export function normalizeR2Folder(raw: string, fallback = "items"): string {
+  const cleaned = String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9/_-]/g, "-")
+    .replace(/\/{2,}/g, "/")
+    .replace(/\.{2,}/g, "")
+    .replace(/^\/+|\/+$/g, "");
+  return cleaned || fallback;
+}
+
 export async function uploadAssetToR2(
   file: File,
   token: string,
-  folder: "items" | "thumbs" = "items"
+  folder = "items"
 ): Promise<UploadedAsset> {
+  const safeFolder = normalizeR2Folder(folder, "items");
   const form = new FormData();
   form.append("file", file);
-  form.append("folder", folder);
+  form.append("folder", safeFolder);
 
   const res = await fetch("/api/upload-image", {
     method: "POST",
@@ -64,19 +77,69 @@ export async function createWebpThumbnail(
   return new File([blob], `${baseName}-thumb.webp`, { type: "image/webp" });
 }
 
+export async function convertImageToWebp(
+  file: File,
+  maxWidth = 1600,
+  quality = 0.85,
+  suffix = "uv"
+): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxWidth / bitmap.width);
+
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    return file;
+  }
+
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/webp", quality)
+  );
+
+  if (!blob) return file;
+
+  const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+  return new File([blob], `${baseName}-${suffix}.webp`, { type: "image/webp" });
+}
+
 export async function uploadItemPhotos(
   originalFile: File,
-  token: string
+  token: string,
+  slug = ""
 ): Promise<{ imageUrl: string; thumbUrl: string }> {
   const thumbFile = await createWebpThumbnail(originalFile, 400, 0.78);
+  const cleanSlug = normalizeR2Folder(slug, "");
+  const mainFolder = cleanSlug ? `items/${cleanSlug}/main` : "items";
+  const thumbsFolder = cleanSlug ? `items/${cleanSlug}/thumbs` : "thumbs";
 
   const [originalUpload, thumbUpload] = await Promise.all([
-    uploadAssetToR2(originalFile, token, "items"),
-    uploadAssetToR2(thumbFile, token, "thumbs"),
+    uploadAssetToR2(originalFile, token, mainFolder),
+    uploadAssetToR2(thumbFile, token, thumbsFolder),
   ]);
 
   return {
     imageUrl: originalUpload.url,
     thumbUrl: thumbUpload.url,
   };
+}
+
+export async function uploadUvPhotoToR2(
+  originalFile: File,
+  token: string,
+  slug = ""
+): Promise<UploadedAsset> {
+  const webpFile = await convertImageToWebp(originalFile, 1600, 0.85, "uv");
+  const cleanSlug = normalizeR2Folder(slug, "");
+  const uvFolder = cleanSlug ? `items/${cleanSlug}/uv` : "uv";
+  return uploadAssetToR2(webpFile, token, uvFolder);
 }

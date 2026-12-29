@@ -188,7 +188,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         <div class="bg-forest/40 border border-gold/30 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="main_photo_file" class="text-xs font-semibold text-gold">
-              Nahrať fotku z disku (automaticky vytvorí aj .webp náhľad)
+              Nahrať fotku z disku (items/&lt;slug&gt;/main + thumbs)
             </label>
             <span id="uploadStatusText" class="text-xs text-cream/70"></span>
           </div>
@@ -209,6 +209,38 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           </div>
         </div>
 
+        <!-- Samostatný upload UV fotky (items/<slug>/uv v .webp) -->
+        <div class="bg-forest/40 border border-uv/35 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="uv_photo_file" class="text-xs font-semibold text-uv">
+              Nahrať UV fotku z disku (items/&lt;slug&gt;/uv v .webp)
+            </label>
+            <span id="uvUploadStatusText" class="text-xs text-cream/70"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <input
+              id="uv_photo_file"
+              type="file"
+              accept="image/*"
+              class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-uv file:text-forest hover:opacity-90 cursor-pointer"
+            />
+            <button
+              id="uploadUvPhotoBtn"
+              type="button"
+              class="bg-forest hover:bg-forest-hover text-uv border border-uv/60 font-semibold text-xs px-4 py-2 rounded-full transition cursor-pointer"
+            >
+              Nahrať UV do R2
+            </button>
+            <button
+              id="clearUvPhotoBtn"
+              type="button"
+              class="bg-forest hover:bg-forest-hover text-cream/75 border border-forest-hover text-xs px-3 py-2 rounded-full transition cursor-pointer"
+            >
+              Zmazať UV
+            </button>
+          </div>
+        </div>
+
         <div>
           <label for="image_url" class="block text-xs font-semibold text-gold mb-1.5">
             Hlavná fotka (URL z Cloudflare R2) *
@@ -217,7 +249,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             id="image_url"
             type="url"
             required
-            placeholder="https://.../tvoja-fotka.webp"
+            placeholder="https://.../items/<slug>/main/..."
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
@@ -229,7 +261,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           <input
             id="thumb_url"
             type="url"
-            placeholder="https://.../tvoja-fotka-thumb.webp"
+            placeholder="https://.../items/<slug>/thumbs/..."
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
@@ -254,7 +286,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             <input
               id="uv_image_url"
               type="url"
-              placeholder="https://.../uv.webp"
+              placeholder="https://.../items/<slug>/uv/..."
               class="w-full bg-forest border border-forest-hover focus:border-uv rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
             />
           </div>
@@ -364,17 +396,26 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     </div>
   </section>
 
-  <!-- Modulový skript pre R2 upload -->
+  <!-- Modulový skript pre R2 upload (hlavná fotka + UV fotka v podpriečinkoch) -->
   <script>
-    import { uploadItemPhotos } from '../../lib/admin-upload';
+    import { uploadItemPhotos, uploadUvPhotoToR2 } from '../../lib/admin-upload';
 
     const TOKEN_STORAGE_KEY = 'ga_admin_upload_token';
     const tokenInput = document.getElementById('admin_upload_token') as HTMLInputElement | null;
+    const idInput = document.getElementById('item_id') as HTMLInputElement | null;
+
     const fileInput = document.getElementById('main_photo_file') as HTMLInputElement | null;
     const uploadBtn = document.getElementById('uploadPhotoBtn') as HTMLButtonElement | null;
     const uploadStatusText = document.getElementById('uploadStatusText');
     const imageUrlInput = document.getElementById('image_url') as HTMLInputElement | null;
     const thumbUrlInput = document.getElementById('thumb_url') as HTMLInputElement | null;
+
+    const uvFileInput = document.getElementById('uv_photo_file') as HTMLInputElement | null;
+    const uploadUvBtn = document.getElementById('uploadUvPhotoBtn') as HTMLButtonElement | null;
+    const clearUvBtn = document.getElementById('clearUvPhotoBtn') as HTMLButtonElement | null;
+    const uvUploadStatusText = document.getElementById('uvUploadStatusText');
+    const uvImageUrlInput = document.getElementById('uv_image_url') as HTMLInputElement | null;
+    const uvReactiveCheckbox = document.getElementById('uv_reactive') as HTMLInputElement | null;
 
     if (tokenInput) {
       const saved = sessionStorage.getItem(TOKEN_STORAGE_KEY);
@@ -389,6 +430,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     uploadBtn?.addEventListener('click', async () => {
       const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
       const file = fileInput?.files?.[0];
+      const slug = (idInput?.value || '').trim();
 
       if (!token) {
         if (uploadStatusText) uploadStatusText.textContent = 'Chýba Admin upload token.';
@@ -403,15 +445,58 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       if (uploadStatusText) uploadStatusText.textContent = 'Nahrávam originál a .webp náhľad...';
 
       try {
-        const { imageUrl, thumbUrl } = await uploadItemPhotos(file, token);
+        const { imageUrl, thumbUrl } = await uploadItemPhotos(file, token, slug);
         if (imageUrlInput) imageUrlInput.value = imageUrl;
         if (thumbUrlInput) thumbUrlInput.value = thumbUrl;
-        if (uploadStatusText) uploadStatusText.textContent = 'Nahrané do R2.';
+        if (uploadStatusText) {
+          uploadStatusText.textContent = slug
+            ? `Nahrané do items/${slug}/.`
+            : 'Nahrané do R2.';
+        }
       } catch (err: any) {
         if (uploadStatusText) uploadStatusText.textContent = `Chyba: ${err?.message || err}`;
       } finally {
         uploadBtn.disabled = false;
       }
+    });
+
+    uploadUvBtn?.addEventListener('click', async () => {
+      const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      const rawFile = uvFileInput?.files?.[0];
+      const slug = (idInput?.value || '').trim();
+
+      if (!token) {
+        if (uvUploadStatusText) uvUploadStatusText.textContent = 'Chýba Admin upload token.';
+        return;
+      }
+      if (!rawFile) {
+        if (uvUploadStatusText) uvUploadStatusText.textContent = 'Najprv vyber UV fotku.';
+        return;
+      }
+
+      uploadUvBtn.disabled = true;
+      if (uvUploadStatusText) uvUploadStatusText.textContent = 'Upravujem do .webp a nahrávam UV...';
+
+      try {
+        const { url } = await uploadUvPhotoToR2(rawFile, token, slug);
+        if (uvImageUrlInput) uvImageUrlInput.value = url;
+        if (uvReactiveCheckbox) uvReactiveCheckbox.checked = true;
+        if (uvUploadStatusText) {
+          uvUploadStatusText.textContent = slug
+            ? `UV (.webp) nahrané do items/${slug}/uv/.`
+            : 'UV (.webp) nahrané do uv/.';
+        }
+      } catch (err: any) {
+        if (uvUploadStatusText) uvUploadStatusText.textContent = `Chyba: ${err?.message || err}`;
+      } finally {
+        uploadUvBtn.disabled = false;
+      }
+    });
+
+    clearUvBtn?.addEventListener('click', () => {
+      if (uvFileInput) uvFileInput.value = '';
+      if (uvImageUrlInput) uvImageUrlInput.value = '';
+      if (uvUploadStatusText) uvUploadStatusText.textContent = 'UV fotka vymazaná.';
     });
   </script>
 
@@ -505,6 +590,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         newGlassworkInput.classList.add('hidden');
         newDesignerInput.required = false;
         newGlassworkInput.required = false;
+        const uvFile = document.getElementById('uv_photo_file');
+        const uvStatus = document.getElementById('uvUploadStatusText');
+        const mainStatus = document.getElementById('uploadStatusText');
+        if (uvFile) uvFile.value = '';
+        if (uvStatus) uvStatus.textContent = '';
+        if (mainStatus) mainStatus.textContent = '';
         submitBtn.textContent = 'Uložiť do databázy';
         cancelEditBtn.classList.add('hidden');
       }
