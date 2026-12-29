@@ -5,14 +5,82 @@ import { loadAllGlassData } from '../../lib/supabase';
 export const prerender = true;
 
 export async function getStaticPaths() {
-  const { items } = await loadAllGlassData();
-  return items.map((item) => ({
-    params: { slug: item.id },
-    props: { item },
-  }));
+  const { items, catalogues, pages, pageItems, variants } = await loadAllGlassData();
+
+  const catalogueById = new Map((catalogues || []).map((c: any) => [c.id, c]));
+  const pageById = new Map((pages || []).map((p: any) => [p.id, p]));
+
+  const linksByItemId = new Map<string, Array<{ label: string; href: string }>>();
+  for (const pi of pageItems || []) {
+    if (!pi?.item_id) continue;
+    const page = pageById.get(pi.page_id || pi.catalogue_page_id);
+    const cat = catalogueById.get(pi.catalogue_id || page?.catalogue_id);
+    const label = [cat?.name || cat?.title, page?.page_number ? `str. ${page.page_number}` : '']
+      .filter(Boolean)
+      .join(' – ') || 'Katalógový sken';
+    const href = page?.id ? `/katalog/sken/${page.id}/` : '/katalog/';
+    const arr = linksByItemId.get(pi.item_id) || [];
+    if (!arr.some((x) => x.label === label && x.href === href)) {
+      arr.push({ label, href });
+    }
+    linksByItemId.set(pi.item_id, arr);
+  }
+
+  const seriesSiblingsMap = new Map<string, any[]>();
+  for (const it of items) {
+    const key = String(it.series_id || it.series || '').trim().toLowerCase();
+    if (!key) continue;
+    const list = seriesSiblingsMap.get(key) || [];
+    list.push(it);
+    seriesSiblingsMap.set(key, list);
+  }
+
+  return items.map((item: any) => {
+    const rawVars = (variants || []).filter((v: any) => v.item_id === item.id);
+    const variantCards = rawVars.length
+      ? rawVars.map((v: any, idx: number) => ({
+          id: v.id || `var-${idx}`,
+          label: v.height_cm ? `${v.height_cm} cm` : v.label || `Variant ${idx + 1}`,
+          meta: [v.year || item.year, v.color].filter(Boolean).join(' • '),
+          image: v.thumb_url || v.image_url || item.image,
+          fullImage: v.image_url || item.image,
+          color: v.color || item.color || '',
+          height_cm: v.height_cm || item.height_cm || '',
+          dimensions: v.dimensions || item.dimensions || '',
+          year: v.year || item.year || '',
+        }))
+      : [
+          {
+            id: 'main',
+            label: item.height_cm ? `${item.height_cm} cm` : 'Hlavný kus',
+            meta: [item.year, item.color].filter(Boolean).join(' • '),
+            image: item.thumbImage || item.image,
+            fullImage: item.image,
+            color: item.color || '',
+            height_cm: item.height_cm || '',
+            dimensions: item.dimensions || '',
+            year: item.year || '',
+          },
+        ];
+
+    const key = String(item.series_id || item.series || '').trim().toLowerCase();
+    const seriesItems = key
+      ? (seriesSiblingsMap.get(key) || []).filter((other: any) => other.id !== item.id)
+      : [];
+
+    return {
+      params: { slug: item.id },
+      props: {
+        item,
+        variantCards,
+        seriesItems,
+        catalogueLinks: linksByItemId.get(item.id) || [],
+      },
+    };
+  });
 }
 
-const { item } = Astro.props;
+const { item, variantCards, seriesItems, catalogueLinks } = Astro.props;
 const title = `${[item.author, item.model_code ? `vzor ${item.model_code}` : '', item.glassworks].filter(Boolean).join(' – ')} | Glass Atlas`;
 const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${item.model_code || ''}`).slice(0, 155);
 ---
@@ -21,10 +89,10 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
   <section class="fade-in py-4 pb-20">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
       <a
-        href="/"
+        href="/katalog/"
         class="inline-flex items-center gap-2 bg-forest-light hover:bg-forest-hover text-gold hover:text-gold-hover border border-gold/50 hover:border-gold font-semibold text-sm sm:text-base px-5 py-2.5 rounded-full transition shadow-md"
       >
-        &larr; Späť na zoznam
+        &larr; Späť na katalóg
       </a>
     </div>
 
@@ -33,18 +101,16 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
         <p class="text-gold font-semibold text-sm">{item.glassworks}</p>
         <h1 class="font-display text-3xl sm:text-4xl text-gold">{item.author}</h1>
         <p class="text-sm text-cream/90">
-          Vzor: <strong>{item.model_code || '—'}</strong> • Rok: <strong>{item.year || '—'}</strong>
+          Vzor: <strong>{item.model_code || '—'}</strong> • Rok: <strong id="detail-year">{item.year || '—'}</strong>
         </p>
 
-        {(item.color || item.height_cm) && (
-          <p class="text-sm text-cream/85">
-            {item.color && <>Farba: <strong>{item.color}</strong></>}
-            {item.color && item.height_cm && ' • '}
-            {item.height_cm && <>Výška: <strong>{item.height_cm} cm</strong></>}
-          </p>
-        )}
+        <p id="detail-color-height" class="text-sm text-cream/85">
+          {item.color && <>Farba: <strong id="detail-color">{item.color}</strong></>}
+          {item.color && item.height_cm && ' • '}
+          {item.height_cm && <>Výška: <strong id="detail-height">{item.height_cm} cm</strong></>}
+        </p>
 
-        {item.dimensions && <p class="text-sm text-cream/85">{item.dimensions}</p>}
+        <p id="detail-dimensions" class="text-sm text-cream/85">{item.dimensions || ''}</p>
 
         {item.uvReactive && item.uvNote && (
           <p class="text-xs text-uv bg-forest-light border border-uv/30 rounded-xl px-3 py-2 inline-block">
@@ -55,15 +121,122 @@ const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${it
         {item.note?.sk && (
           <p class="text-sm text-cream/80 leading-relaxed">{item.note.sk}</p>
         )}
+
+        <!-- 1. KATALÓGOVÉ SKENY -->
+        {catalogueLinks.length > 0 && (
+          <div class="pt-2 space-y-2">
+            <p class="text-[11px] uppercase tracking-wider text-cream/55 font-semibold">
+              Zobraziť v katalógovom skene
+            </p>
+            <div class="flex flex-wrap gap-2">
+              {catalogueLinks.map((lnk: any) => (
+                <a
+                  href={lnk.href}
+                  class="text-xs bg-forest-light hover:bg-forest-hover border border-gold/40 text-gold rounded-xl px-3 py-1.5 transition"
+                >
+                  {lnk.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <!-- 2. VARIANTY MODELU (FAREBNÉ / ROZMEROVÉ) -->
+        {variantCards.length > 1 && (
+          <div class="pt-2 space-y-2.5">
+            <p class="text-[11px] uppercase tracking-wider text-cream/65 font-semibold">
+              Varianty modelu {item.model_code || ''} ({variantCards.length})
+            </p>
+            <div class="grid grid-cols-3 gap-2.5">
+              {variantCards.map((v: any, i: number) => (
+                <button
+                  type="button"
+                  data-variant-btn
+                  data-img={v.fullImage}
+                  data-color={v.color}
+                  data-height={v.height_cm}
+                  data-dimensions={v.dimensions}
+                  data-year={v.year}
+                  class={`text-left bg-forest-light border rounded-2xl overflow-hidden transition cursor-pointer ${
+                    i === 0 ? 'border-gold ring-1 ring-gold/50' : 'border-forest-hover hover:border-gold/60'
+                  }`}
+                >
+                  <div class="aspect-square bg-forest overflow-hidden">
+                    <img src={v.image} alt={v.label} class="w-full h-full object-contain" loading="lazy" />
+                  </div>
+                  <div class="p-2">
+                    <p class="text-xs font-semibold text-cream truncate">{v.label}</p>
+                    <p class="text-[10px] text-cream/60 truncate">{v.meta}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div class="lg:col-span-7">
+      <div class="lg:col-span-7 space-y-6">
         <div class="bg-forest-light/40 border border-forest-hover rounded-3xl p-4 sm:p-6 flex items-center justify-center">
           <div class="main-photo-box w-full max-w-[380px] shadow-2xl border border-forest-hover">
-            <img src={item.image} alt={`${item.author} – ${item.model_code}`} />
+            <img id="detail-main-img" src={item.image} alt={`${item.author} – ${item.model_code}`} />
           </div>
         </div>
+
+        <!-- 3. ĎALŠIE KUSY ZO SÉRIE -->
+        {seriesItems.length > 0 && (
+          <div class="bg-forest-light/50 border border-forest-hover rounded-3xl p-4 sm:p-5 space-y-3">
+            <p class="text-xs uppercase tracking-wider text-gold font-semibold">
+              Ďalšie kusy zo série ({seriesItems.length})
+            </p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {seriesItems.map((sib: any) => (
+                <a
+                  href={`/sklo/${sib.id}/`}
+                  class="bg-forest border border-forest-hover hover:border-gold/60 rounded-2xl overflow-hidden transition"
+                >
+                  <div class="aspect-square bg-forest-light/40 overflow-hidden">
+                    <img
+                      src={sib.thumbImage || sib.image}
+                      alt={`${sib.author} – ${sib.model_code}`}
+                      class="w-full h-full object-contain"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div class="p-2.5">
+                    <p class="text-xs font-semibold text-gold truncate">{sib.author}</p>
+                    <p class="text-[10px] text-cream/70 truncate">Vzor: {sib.model_code || '—'}</p>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   </section>
 </Layout>
+
+<script>
+  const btns = Array.from(document.querySelectorAll('[data-variant-btn]'));
+  const mainImg = document.getElementById('detail-main-img');
+  const colorEl = document.getElementById('detail-color');
+  const heightEl = document.getElementById('detail-height');
+  const dimsEl = document.getElementById('detail-dimensions');
+  const yearEl = document.getElementById('detail-year');
+
+  btns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const el = /** @type {HTMLElement} */ (btn);
+      btns.forEach((b) => b.classList.remove('border-gold', 'ring-1', 'ring-gold/50'));
+      el.classList.add('border-gold', 'ring-1', 'ring-gold/50');
+
+      if (mainImg instanceof HTMLImageElement && el.dataset.img) {
+        mainImg.src = el.dataset.img;
+      }
+      if (colorEl && el.dataset.color) colorEl.textContent = el.dataset.color;
+      if (heightEl && el.dataset.height) heightEl.textContent = `${el.dataset.height} cm`;
+      if (dimsEl) dimsEl.textContent = el.dataset.dimensions || '';
+      if (yearEl && el.dataset.year) yearEl.textContent = el.dataset.year;
+    });
+  });
+</script>
