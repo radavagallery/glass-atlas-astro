@@ -4,7 +4,149 @@ import { loadAllGlassData } from '../../lib/supabase';
 
 const { items } = await loadAllGlassData();
 const modelCount = items.length;
-const gwCount = new Set(items.map((i) => i.glassworks).filter(Boolean)).size;
+
+const gwCounts = new Map<string, number>();
+const authorCounts = new Map<string, number>();
+const colorCounts = new Map<string, number>();
+const gwSet = new Set<string>();
+
+const stripDiacritics = (v: string): string =>
+  v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+const normalizeColorGroup = (item: any): string => {
+  const raw = stripDiacritics(
+    String(
+      item.colorGroup || item.color_group || item.color || item.colour || item.colors || ''
+    )
+  );
+
+  if (!raw) return '';
+  if (raw.includes('smaradg') && (raw.includes('hned') || raw.includes('amber') || raw.includes('jant'))) {
+    return 'smaragd / hnedá';
+  }
+  if (raw.includes('multi') || raw.includes('viac') || raw.includes(',')) return 'viacfarebná';
+  if (raw.includes('akvamarin') || raw.includes('tyrkys') || raw.includes('aqua') || raw.includes('teal')) {
+    return 'akvamarín / tyrkysová';
+  }
+  if (raw.includes('oliv')) return 'olivová';
+  if (raw.includes('smaradg') || raw.includes('zel') || raw.includes('green') || raw.includes('uran')) {
+    return 'zelená';
+  }
+  if (raw.includes('modr') || raw.includes('kobalt') || raw.includes('blue')) return 'modrá';
+  if (raw.includes('hned') || raw.includes('jant') || raw.includes('amber') || raw.includes('brown')) {
+    return 'hnedá / jantárová';
+  }
+  if (raw.includes('zlt') || raw.includes('yellow')) return 'žltá';
+  if (raw.includes('cerv') || raw.includes('rub') || raw.includes('red')) return 'červená / rubínová';
+  if (
+    raw.includes('dym') ||
+    raw.includes('sed') ||
+    raw.includes('siv') ||
+    raw.includes('smoke') ||
+    raw.includes('grey') ||
+    raw.includes('gray')
+  ) {
+    return 'dymová / sivá';
+  }
+  if (raw.includes('ciern') || raw.includes('black')) return 'čierna';
+  if (raw.includes('cir') || raw.includes('biel') || raw.includes('clear') || raw.includes('white')) {
+    return 'číra / biela';
+  }
+  if (raw.includes('fial') || raw.includes('violet') || raw.includes('purple')) return 'fialová';
+  return raw;
+};
+
+const getColorSwatch = (color: string): string => {
+  const c = stripDiacritics(color);
+
+  if (c.includes('smaradg') && c.includes('hned')) {
+    return 'linear-gradient(135deg, #0f9d58 0%, #0f9d58 50%, #7c4a2d 50%, #7c4a2d 100%)';
+  }
+  if (c.includes('viacfarebn')) {
+    return 'conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444)';
+  }
+  if (c.includes('akvamarin') || c.includes('tyrkys')) return '#2dd4bf';
+  if (c.includes('oliv')) return '#6b7b3c';
+  if (c.includes('smaradg')) return '#0f9d58';
+  if (c.includes('zelen')) return '#3f9c35';
+  if (c.includes('modr')) return '#2563eb';
+  if (c.includes('hned')) return '#7c4a2d';
+  if (c.includes('jant') || c.includes('zlt')) return '#d97706';
+  if (c.includes('cerv') || c.includes('rub')) return '#b91c1c';
+  if (c.includes('dym') || c.includes('siv')) return '#64748b';
+  if (c.includes('ciern')) return '#111827';
+  if (c.includes('cir') || c.includes('biel')) return '#f4f1ea';
+  if (c.includes('fial')) return '#7e22ce';
+  return '#a8a29e';
+};
+
+const resolveSeries = (item: any): { key: string; label: string } => {
+  const explicit = String(
+    item.series || item.series_name || item.series_code || item.collection || ''
+  ).trim();
+  if (explicit) {
+    return {
+      key: `db:${stripDiacritics(item.glassworks || '')}|${stripDiacritics(explicit)}`,
+      label: explicit,
+    };
+  }
+
+  const code = String(item.model_code || '').trim();
+  if (code.includes('/')) {
+    const root = code.split('/')[0].trim();
+    if (root) {
+      return {
+        key: `slash:${stripDiacritics(item.glassworks || '')}|${stripDiacritics(item.author || '')}|${stripDiacritics(root)}`,
+        label: root,
+      };
+    }
+  }
+
+  return { key: '', label: '' };
+};
+
+const seriesCounts = new Map<string, number>();
+const itemSeriesMeta = items.map((item) => {
+  const meta = resolveSeries(item);
+  if (meta.key) {
+    seriesCounts.set(meta.key, (seriesCounts.get(meta.key) || 0) + 1);
+  }
+  return meta;
+});
+
+for (const item of items) {
+  if (item.glassworks) {
+    const gw = String(item.glassworks).trim();
+    gwSet.add(gw);
+    gwCounts.set(gw, (gwCounts.get(gw) || 0) + 1);
+  }
+  const cg = normalizeColorGroup(item);
+  if (cg) {
+    colorCounts.set(cg, (colorCounts.get(cg) || 0) + 1);
+  }
+}
+
+for (const item of items) {
+  if (item.author) {
+    const author = String(item.author).trim();
+    if (gwSet.has(author)) continue;
+    authorCounts.set(author, (authorCounts.get(author) || 0) + 1);
+  }
+}
+
+const glassworksList = [...gwCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'sk'));
+const authorList = [...authorCounts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'sk'));
+const colorList = [...colorCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'sk'));
+
+const years = items.map((i) => Number(i.year)).filter((n) => Number.isFinite(n) && n > 1800 && n < 2100);
+const minYear = years.length ? Math.min(...years) : 1900;
+const maxYear = years.length ? Math.max(...years) : 2000;
+
+const heights = items.map((i) => Number(i.height_cm)).filter((n) => Number.isFinite(n) && n > 0);
+const minHeight = heights.length ? Math.floor(Math.min(...heights)) : 0;
+const maxHeight = heights.length ? Math.ceil(Math.max(...heights)) : 100;
+
+const gwCount = glassworksList.length;
 const uvCount = items.filter((i) => i.uvReactive).length;
 
 const fallbackSvg =
@@ -15,7 +157,17 @@ const fallbackSvg =
 ---
 
 <Layout title="Katalóg – Glass Atlas">
-  <section class="fade-in mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-forest-light pb-6">
+  <style>
+    #advanced-panel .overflow-y-auto,
+    #catalog-sidebar {
+      overscroll-behavior: contain;
+    }
+  </style>
+
+  <section
+    id="catalog-top"
+    class="scroll-mt-28 fade-in mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-forest-light pb-6"
+  >
     <div>
       <p class="text-gold font-semibold text-xs uppercase tracking-widest mb-1">
         Glass Atlas
@@ -38,22 +190,307 @@ const fallbackSvg =
     </div>
   </section>
 
+  <!-- ZÁKLADNÁ LIŠTA (JEDNODUCHÉ FILTRE) + ROZŠÍRENÉ -->
+  <section class="mb-6 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2.5 bg-forest-light/65 border border-forest-hover/80 rounded-2xl px-4 py-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="toggle-advanced"
+          type="button"
+          aria-expanded="false"
+          aria-controls="advanced-panel"
+          class="inline-flex items-center gap-2 bg-forest hover:bg-forest-hover border border-gold/45 text-cream rounded-xl px-3.5 py-1.5 text-sm font-semibold transition cursor-pointer"
+        >
+          <span>Rozšírené</span>
+          <span
+            id="advanced-badge"
+            class="hidden text-[11px] bg-gold text-forest font-bold rounded-full px-1.5 py-0.2"
+          ></span>
+          <span id="advanced-chevron" class="text-gold text-xs transition-transform">▾</span>
+        </button>
+
+        <select
+          id="quick-gw"
+          class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        >
+          <option value="">Všetky sklárne</option>
+          {glassworksList.map(([gw, count]) => (
+            <option value={gw}>{gw} ({count})</option>
+          ))}
+        </select>
+
+        <select
+          id="quick-author"
+          class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        >
+          <option value="">Všetci autori</option>
+          {authorList.map(([author, count]) => (
+            <option value={author}>{author} ({count})</option>
+          ))}
+        </select>
+
+        <select
+          id="quick-decade"
+          class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        >
+          <option value="">Obdobie</option>
+          <option value="1950">50. roky</option>
+          <option value="1960">60. roky</option>
+          <option value="1970">70. roky</option>
+          <option value="1980">80. roky</option>
+        </select>
+
+        <select
+          id="quick-color"
+          class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        >
+          <option value="">Farba</option>
+          {colorList.map(([color]) => (
+            <option value={color}>{color}</option>
+          ))}
+        </select>
+
+        <label class="inline-flex items-center gap-2 text-sm text-cream/85 cursor-pointer select-none px-1.5">
+          <input id="filter-uv" type="checkbox" class="accent-gold rounded" />
+          <span>Len UV</span>
+        </label>
+
+        <button
+          id="filter-reset"
+          type="button"
+          class="hidden text-xs text-cream/70 hover:text-gold underline underline-offset-4 cursor-pointer px-1"
+        >
+          Reset
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 ml-auto">
+        <p id="catalog-count" class="text-xs text-cream/65"></p>
+        <select
+          id="filter-sort"
+          class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        >
+          <option value="series">Zoradiť: séria (spolu)</option>
+          <option value="default">Zoradiť: predvolené</option>
+          <option value="author-asc">Autor (A–Z)</option>
+          <option value="year-desc">Rok (najnovšie)</option>
+          <option value="year-asc">Rok (najstaršie)</option>
+          <option value="height-desc">Výška (najvyššie)</option>
+          <option value="height-asc">Výška (najnižšie)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="active-chips" class="flex flex-wrap items-center gap-1.5"></div>
+
+    <!-- ROZBALITEĽNÝ PANEL -->
+    <div
+      id="advanced-panel"
+      class="hidden bg-forest-light/60 border border-forest-hover/80 rounded-2xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-5"
+    >
+      <!-- AUTORI -->
+      <div class="min-w-0 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-gold font-semibold">Autori</span>
+          <span class="text-[11px] text-cream/45">{authorList.length}</span>
+        </div>
+        <input
+          id="author-filter-search"
+          type="search"
+          placeholder="Hľadať autora..."
+          class="w-full bg-forest border border-forest-hover/80 text-cream placeholder:text-cream/40 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        />
+        <div class="max-h-52 overflow-y-auto overscroll-contain space-y-0.5 pr-1">
+          {authorList.map(([author, count]) => (
+            <button
+              type="button"
+              data-author-option={author}
+              data-author-label={author.toLowerCase()}
+              class="w-full flex items-center justify-between gap-2 text-left text-xs px-2 py-1.5 rounded-lg text-cream/80 hover:text-gold hover:bg-forest/80 transition cursor-pointer"
+            >
+              <span class="truncate">{author}</span>
+              <span class="text-[10px] text-cream/45 shrink-0">{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- SKLÁRNE -->
+      <div class="min-w-0 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-gold font-semibold">Sklárne</span>
+          <span class="text-[11px] text-cream/45">{glassworksList.length}</span>
+        </div>
+        <div class="max-h-60 overflow-y-auto overscroll-contain space-y-0.5 pr-1">
+          {glassworksList.map(([gw, count]) => (
+            <button
+              type="button"
+              data-gw-option={gw}
+              class="w-full flex items-center justify-between gap-2 text-left text-xs px-2 py-1.5 rounded-lg text-cream/80 hover:text-gold hover:bg-forest/80 transition cursor-pointer"
+            >
+              <span class="truncate">{gw}</span>
+              <span class="text-[10px] text-cream/45 shrink-0">{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- FARBY S PALETOU -->
+      <div class="min-w-0 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-gold font-semibold">Farba skla</span>
+          <span class="text-[11px] text-cream/45">{colorList.length}</span>
+        </div>
+        {colorList.length ? (
+          <div class="max-h-60 overflow-y-auto overscroll-contain space-y-0.5 pr-1">
+            {colorList.map(([color, count]) => (
+              <button
+                type="button"
+                data-color-option={color}
+                class="w-full flex items-center justify-between gap-2 text-left text-xs px-2 py-1.5 rounded-lg text-cream/80 hover:text-gold hover:bg-forest/80 transition cursor-pointer"
+              >
+                <span class="flex items-center gap-2 min-w-0">
+                  <span
+                    class="w-3 h-3 rounded-full shrink-0 border border-cream/35"
+                    style={`background: ${getColorSwatch(color)};`}
+                  ></span>
+                  <span class="truncate capitalize">{color}</span>
+                </span>
+                <span class="text-[10px] text-cream/45 shrink-0">{count}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p class="text-xs text-cream/45">V dátach zatiaľ chýba atribút farby.</p>
+        )}
+      </div>
+
+      <!-- ROK VÝROBY & VÝŠKA -->
+      <div class="min-w-0 space-y-4">
+        <div class="space-y-2">
+          <span class="block text-xs uppercase tracking-wider text-gold font-semibold">Rok výroby</span>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              id="filter-year-min"
+              type="number"
+              min={minYear}
+              max={maxYear}
+              placeholder={`Od ${minYear}`}
+              class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
+            />
+            <input
+              id="filter-year-max"
+              type="number"
+              min={minYear}
+              max={maxYear}
+              placeholder={`Do ${maxYear}`}
+              class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
+            />
+          </div>
+          <div class="flex flex-wrap gap-1">
+            {[1950, 1960, 1970, 1980].map((decade) => (
+              <button
+                type="button"
+                data-decade={decade}
+                class="text-[11px] px-2 py-1 rounded-md bg-forest/80 border border-forest-hover/70 text-cream/75 hover:text-gold cursor-pointer"
+              >
+                {String(decade).slice(2)}s
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <span class="block text-xs uppercase tracking-wider text-gold font-semibold">Výška (cm)</span>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              id="filter-height-min"
+              type="number"
+              min={minHeight}
+              max={maxHeight}
+              placeholder="Od cm"
+              class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
+            />
+            <input
+              id="filter-height-max"
+              type="number"
+              min={minHeight}
+              max={maxHeight}
+              placeholder="Do cm"
+              class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
+            />
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" data-height-preset="0-20" class="text-[11px] px-2 py-1 rounded-md bg-forest/80 border border-forest-hover/70 text-cream/75 hover:text-gold cursor-pointer">≤ 20 cm</button>
+            <button type="button" data-height-preset="20-30" class="text-[11px] px-2 py-1 rounded-md bg-forest/80 border border-forest-hover/70 text-cream/75 hover:text-gold cursor-pointer">20–30 cm</button>
+            <button type="button" data-height-preset="30-" class="text-[11px] px-2 py-1 rounded-md bg-forest/80 border border-forest-hover/70 text-cream/75 hover:text-gold cursor-pointer">30+ cm</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ŠPECIALIZOVANÉ FILTRE -->
+      <div class="min-w-0 space-y-3">
+        <span class="block text-xs uppercase tracking-wider text-gold font-semibold">Špecializované</span>
+        <input
+          id="filter-code"
+          type="search"
+          placeholder="Číslo vzoru (napr. 54188)..."
+          class="w-full bg-forest border border-forest-hover/80 text-cream placeholder:text-cream/40 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-gold/70"
+        />
+        <select
+          id="filter-photo"
+          class="w-full bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-2 text-xs"
+        >
+          <option value="all">Fotky: všetky</option>
+          <option value="with">Len s fotkou</option>
+          <option value="missing">Len chýbajúca fotka</option>
+        </select>
+        <label class="flex items-center gap-2 text-xs text-cream/85 cursor-pointer select-none">
+          <input id="filter-has-year" type="checkbox" class="accent-gold rounded" />
+          <span>Len s uvedeným rokom</span>
+        </label>
+        <label class="flex items-center gap-2 text-xs text-cream/85 cursor-pointer select-none">
+          <input id="filter-has-height" type="checkbox" class="accent-gold rounded" />
+          <span>Len s uvedenou výškou</span>
+        </label>
+      </div>
+    </div>
+  </section>
+
   <!-- MRIEŽKA KATALÓGU -->
-  <section id="katalog">
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-      {items.map((item) => {
+  <section id="katalog" class="scroll-mt-28">
+    <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      {items.map((item, idx) => {
+        const hasPhoto = Boolean(item.thumbImage || item.image);
         const imgSrc = item.thumbImage || item.image || fallbackSvg;
         const fullSrc = item.image || '';
+        const colorGroup = normalizeColorGroup(item);
+        const seriesMeta = itemSeriesMeta[idx];
+        const seriesSize = seriesMeta.key ? seriesCounts.get(seriesMeta.key) || 0 : 0;
+        const showSeriesBadge = seriesSize >= 2 && Boolean(seriesMeta.label);
+
         return (
           <a
             href={`/sklo/${item.id}/`}
+            data-card
+            data-index={idx}
+            data-glassworks={item.glassworks || ''}
+            data-author={item.author || ''}
+            data-color={colorGroup}
+            data-series={seriesMeta.key}
+            data-series-size={String(seriesSize)}
+            data-code={String(item.model_code || '').toLowerCase()}
+            data-year={item.year || ''}
+            data-height={item.height_cm || ''}
+            data-uv={item.uvReactive ? '1' : '0'}
+            data-has-photo={hasPhoto ? '1' : '0'}
             class="bg-forest-light border border-forest-hover hover:border-gold/60 rounded-2xl overflow-hidden shadow-lg flex flex-col transition hover:-translate-y-0.5"
           >
             <div class="aspect-square bg-forest overflow-hidden flex items-center justify-center relative">
               <img
                 src={imgSrc}
                 data-full-src={fullSrc}
-                onerror={`if(this.dataset.fullSrc && this.src!==this.dataset.fullSrc){this.src=this.dataset.fullSrc;}else{this.onerror=null;this.src='${fallbackSvg}';}`}
+                onerror={`if(this.dataset.fullSrc && this.src!==this.dataset.fullSrc){this.src=this.dataset.fullSrc;}else{this.onerror=null;this.src='${fallbackSvg}';this.closest('[data-card]')?.setAttribute('data-has-photo','0');}`}
                 alt={`${item.author} – ${item.model_code}`}
                 loading="lazy"
                 class="w-full h-full object-contain"
@@ -75,6 +512,11 @@ const fallbackSvg =
                 <p class="text-xs text-cream/85 truncate">
                   <span data-i18n="patternPrefix">Vzor</span>: {item.model_code || '—'}
                 </p>
+                {showSeriesBadge && (
+                  <span class="inline-block mt-1.5 text-[10px] px-2 py-0.5 rounded-full bg-forest border border-gold/35 text-gold/95 truncate max-w-full">
+                    Séria: {seriesMeta.label} ({seriesSize})
+                  </span>
+                )}
               </div>
               <div class="flex items-center justify-end pt-2 border-t border-forest/60">
                 <span data-i18n="detailBtn" class="text-[11px] font-semibold text-gold">Detail &gt;</span>
@@ -84,5 +526,432 @@ const fallbackSvg =
         );
       })}
     </div>
+
+    <!-- STRÁNKOVANIE PO 40 KUSOCH -->
+    <nav
+      id="catalog-pagination"
+      aria-label="Stránkovanie katalógu"
+      class="mt-8 flex flex-wrap items-center justify-center gap-2"
+    ></nav>
   </section>
 </Layout>
+
+<script>
+  const PAGE_SIZE = 40;
+  const grid = document.getElementById('catalog-grid');
+  const cards = grid ? Array.from(grid.querySelectorAll('[data-card]')) : [];
+
+  const toggleAdvBtn = document.getElementById('toggle-advanced');
+  const advPanel = document.getElementById('advanced-panel');
+  const advBadge = document.getElementById('advanced-badge');
+  const advChevron = document.getElementById('advanced-chevron');
+
+  const quickGw = document.getElementById('quick-gw');
+  const quickAuthor = document.getElementById('quick-author');
+  const quickDecade = document.getElementById('quick-decade');
+  const quickColor = document.getElementById('quick-color');
+
+  const authorSearch = document.getElementById('author-filter-search');
+  const codeInput = document.getElementById('filter-code');
+  const yearMinEl = document.getElementById('filter-year-min');
+  const yearMaxEl = document.getElementById('filter-year-max');
+  const heightMinEl = document.getElementById('filter-height-min');
+  const heightMaxEl = document.getElementById('filter-height-max');
+  const uvCheckbox = document.getElementById('filter-uv');
+  const hasYearCheckbox = document.getElementById('filter-has-year');
+  const hasHeightCheckbox = document.getElementById('filter-has-height');
+  const photoSelect = document.getElementById('filter-photo');
+  const sortSelect = document.getElementById('filter-sort');
+  const resetBtn = document.getElementById('filter-reset');
+  const chipsEl = document.getElementById('active-chips');
+  const countEl = document.getElementById('catalog-count');
+  const pagerEl = document.getElementById('catalog-pagination');
+
+  const authorButtons = Array.from(document.querySelectorAll('[data-author-option]'));
+  const gwButtons = Array.from(document.querySelectorAll('[data-gw-option]'));
+  const colorButtons = Array.from(document.querySelectorAll('[data-color-option]'));
+  const decadeButtons = Array.from(document.querySelectorAll('[data-decade]'));
+  const heightPresetButtons = Array.from(document.querySelectorAll('[data-height-preset]'));
+
+  const params = new URLSearchParams(location.search);
+  const selectedAuthors = new Set((params.get('authors') || '').split(',').filter(Boolean));
+  const selectedGws = new Set((params.get('gws') || '').split(',').filter(Boolean));
+  const selectedColors = new Set((params.get('colors') || '').split(',').filter(Boolean));
+
+  let isAdvancedOpen = params.get('ext') === '1';
+
+  if (codeInput instanceof HTMLInputElement && params.get('code')) codeInput.value = params.get('code');
+  if (yearMinEl instanceof HTMLInputElement && params.get('ymin')) yearMinEl.value = params.get('ymin');
+  if (yearMaxEl instanceof HTMLInputElement && params.get('ymax')) yearMaxEl.value = params.get('ymax');
+  if (heightMinEl instanceof HTMLInputElement && params.get('hmin')) heightMinEl.value = params.get('hmin');
+  if (heightMaxEl instanceof HTMLInputElement && params.get('hmax')) heightMaxEl.value = params.get('hmax');
+  if (uvCheckbox instanceof HTMLInputElement && params.get('uv') === '1') uvCheckbox.checked = true;
+  if (hasYearCheckbox instanceof HTMLInputElement && params.get('hy') === '1') hasYearCheckbox.checked = true;
+  if (hasHeightCheckbox instanceof HTMLInputElement && params.get('hh') === '1') hasHeightCheckbox.checked = true;
+  if (photoSelect instanceof HTMLSelectElement && params.get('photo')) photoSelect.value = params.get('photo');
+  if (sortSelect instanceof HTMLSelectElement && params.get('sort')) sortSelect.value = params.get('sort');
+
+  let page = Math.max(1, parseInt(params.get('page') || '1', 10) || 1);
+
+  const syncQuickSelects = () => {
+    if (quickGw instanceof HTMLSelectElement) {
+      quickGw.value = selectedGws.size === 1 ? [...selectedGws][0] : '';
+    }
+    if (quickAuthor instanceof HTMLSelectElement) {
+      quickAuthor.value = selectedAuthors.size === 1 ? [...selectedAuthors][0] : '';
+    }
+    if (quickColor instanceof HTMLSelectElement) {
+      quickColor.value = selectedColors.size === 1 ? [...selectedColors][0] : '';
+    }
+    if (quickDecade instanceof HTMLSelectElement && yearMinEl instanceof HTMLInputElement && yearMaxEl instanceof HTMLInputElement) {
+      const ymin = Number(yearMinEl.value);
+      const ymax = Number(yearMaxEl.value);
+      const match = [1950, 1960, 1970, 1980].find((d) => ymin === d && ymax === d + 9);
+      quickDecade.value = match ? String(match) : '';
+    }
+  };
+
+  const syncAdvancedUi = () => {
+    advPanel?.classList.toggle('hidden', !isAdvancedOpen);
+    toggleAdvBtn?.setAttribute('aria-expanded', String(isAdvancedOpen));
+    advChevron?.classList.toggle('rotate-180', isAdvancedOpen);
+  };
+
+  toggleAdvBtn?.addEventListener('click', () => {
+    isAdvancedOpen = !isAdvancedOpen;
+    syncAdvancedUi();
+    syncUrl(1);
+  });
+
+  authorSearch?.addEventListener('input', () => {
+    const q = (authorSearch instanceof HTMLInputElement ? authorSearch.value : '').trim().toLowerCase();
+    authorButtons.forEach((btn) => {
+      const el = /** @type {HTMLElement} */ (btn);
+      el.style.display = !q || (el.dataset.authorLabel || '').includes(q) ? '' : 'none';
+    });
+  });
+
+  const getActiveFilterCount = () => {
+    let n = selectedAuthors.size + selectedGws.size + selectedColors.size;
+    if (codeInput instanceof HTMLInputElement && codeInput.value.trim()) n++;
+    if (yearMinEl instanceof HTMLInputElement && yearMinEl.value) n++;
+    if (yearMaxEl instanceof HTMLInputElement && yearMaxEl.value) n++;
+    if (heightMinEl instanceof HTMLInputElement && heightMinEl.value) n++;
+    if (heightMaxEl instanceof HTMLInputElement && heightMaxEl.value) n++;
+    if (uvCheckbox instanceof HTMLInputElement && uvCheckbox.checked) n++;
+    if (hasYearCheckbox instanceof HTMLInputElement && hasYearCheckbox.checked) n++;
+    if (hasHeightCheckbox instanceof HTMLInputElement && hasHeightCheckbox.checked) n++;
+    if (photoSelect instanceof HTMLSelectElement && photoSelect.value !== 'all') n++;
+    return n;
+  };
+
+  const toggleGroupStyles = (buttons, selectedSet, attr) => {
+    buttons.forEach((btn) => {
+      const el = /** @type {HTMLElement} */ (btn);
+      const active = selectedSet.has(el.dataset[attr] || '');
+      el.classList.toggle('bg-gold/20', active);
+      el.classList.toggle('text-gold', active);
+      el.classList.toggle('font-semibold', active);
+    });
+  };
+
+  const getFilteredSorted = () => {
+    const code = (codeInput instanceof HTMLInputElement ? codeInput.value : '').trim().toLowerCase();
+    const ymin = yearMinEl instanceof HTMLInputElement && yearMinEl.value ? Number(yearMinEl.value) : null;
+    const ymax = yearMaxEl instanceof HTMLInputElement && yearMaxEl.value ? Number(yearMaxEl.value) : null;
+    const hmin = heightMinEl instanceof HTMLInputElement && heightMinEl.value ? Number(heightMinEl.value) : null;
+    const hmax = heightMaxEl instanceof HTMLInputElement && heightMaxEl.value ? Number(heightMaxEl.value) : null;
+    const uvOnly = uvCheckbox instanceof HTMLInputElement ? uvCheckbox.checked : false;
+    const needYear = hasYearCheckbox instanceof HTMLInputElement ? hasYearCheckbox.checked : false;
+    const needHeight = hasHeightCheckbox instanceof HTMLInputElement ? hasHeightCheckbox.checked : false;
+    const photo = photoSelect instanceof HTMLSelectElement ? photoSelect.value : 'all';
+    const sort = sortSelect instanceof HTMLSelectElement ? sortSelect.value : 'series';
+
+    const list = cards.filter((el) => {
+      const card = /** @type {HTMLElement} */ (el);
+      if (selectedAuthors.size && !selectedAuthors.has(card.dataset.author || '')) return false;
+      if (selectedGws.size && !selectedGws.has(card.dataset.glassworks || '')) return false;
+      if (selectedColors.size && !selectedColors.has(card.dataset.color || '')) return false;
+      if (code && !(card.dataset.code || '').includes(code)) return false;
+      if (uvOnly && card.dataset.uv !== '1') return false;
+      if (photo === 'with' && card.dataset.hasPhoto !== '1') return false;
+      if (photo === 'missing' && card.dataset.hasPhoto === '1') return false;
+
+      const y = Number(card.dataset.year);
+      if (needYear && !y) return false;
+      if (ymin !== null && (!y || y < ymin)) return false;
+      if (ymax !== null && (!y || y > ymax)) return false;
+
+      const h = Number(card.dataset.height);
+      if (needHeight && !h) return false;
+      if (hmin !== null && (!h || h < hmin)) return false;
+      if (hmax !== null && (!h || h > hmax)) return false;
+
+      return true;
+    });
+
+    list.sort((a, b) => {
+      const ca = /** @type {HTMLElement} */ (a);
+      const cb = /** @type {HTMLElement} */ (b);
+      if (sort === 'author-asc') return (ca.dataset.author || '').localeCompare(cb.dataset.author || '', 'sk');
+      if (sort === 'year-desc') return (Number(cb.dataset.year) || 0) - (Number(ca.dataset.year) || 0);
+      if (sort === 'year-asc') return (Number(ca.dataset.year) || 0) - (Number(cb.dataset.year) || 0);
+      if (sort === 'height-desc') return (Number(cb.dataset.height) || 0) - (Number(ca.dataset.height) || 0);
+      if (sort === 'height-asc') return (Number(ca.dataset.height) || 0) - (Number(cb.dataset.height) || 0);
+
+      if (sort === 'series') {
+        const sa = ca.dataset.series || '';
+        const sb = cb.dataset.series || '';
+        const sizeA = Number(ca.dataset.seriesSize) || 0;
+        const sizeB = Number(cb.dataset.seriesSize) || 0;
+
+        const groupedA = sa && sizeA >= 2;
+        const groupedB = sb && sizeB >= 2;
+        if (groupedA && !groupedB) return -1;
+        if (!groupedA && groupedB) return 1;
+        if (groupedA && groupedB && sa !== sb) return sa.localeCompare(sb, 'sk');
+
+        const byCode = (ca.dataset.code || '').localeCompare(cb.dataset.code || '', 'sk', { numeric: true });
+        if (byCode !== 0) return byCode;
+        return Number(ca.dataset.index || 0) - Number(cb.dataset.index || 0);
+      }
+
+      return Number(ca.dataset.index || 0) - Number(cb.dataset.index || 0);
+    });
+
+    return list;
+  };
+
+  const renderChips = () => {
+    if (!chipsEl) return;
+    chipsEl.innerHTML = '';
+
+    const pushChip = (label, onRemove) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'inline-flex items-center gap-1.5 text-xs bg-forest-light border border-gold/40 text-gold rounded-full px-2.5 py-1 cursor-pointer';
+      btn.innerHTML = `<span>${label}</span><span>×</span>`;
+      btn.addEventListener('click', onRemove);
+      chipsEl.appendChild(btn);
+    };
+
+    selectedAuthors.forEach((a) => pushChip(a, () => { selectedAuthors.delete(a); page = 1; render(); }));
+    selectedGws.forEach((g) => pushChip(g, () => { selectedGws.delete(g); page = 1; render(); }));
+    selectedColors.forEach((c) => pushChip(`Farba: ${c}`, () => { selectedColors.delete(c); page = 1; render(); }));
+    if (codeInput instanceof HTMLInputElement && codeInput.value.trim()) {
+      pushChip(`Vzor: ${codeInput.value.trim()}`, () => { codeInput.value = ''; page = 1; render(); });
+    }
+    if (uvCheckbox instanceof HTMLInputElement && uvCheckbox.checked) {
+      pushChip('UV', () => { uvCheckbox.checked = false; page = 1; render(); });
+    }
+  };
+
+  const syncUrl = (totalPages) => {
+    const p = new URLSearchParams();
+    if (isAdvancedOpen) p.set('ext', '1');
+    if (selectedAuthors.size) p.set('authors', [...selectedAuthors].join(','));
+    if (selectedGws.size) p.set('gws', [...selectedGws].join(','));
+    if (selectedColors.size) p.set('colors', [...selectedColors].join(','));
+    if (codeInput instanceof HTMLInputElement && codeInput.value.trim()) p.set('code', codeInput.value.trim());
+    if (yearMinEl instanceof HTMLInputElement && yearMinEl.value) p.set('ymin', yearMinEl.value);
+    if (yearMaxEl instanceof HTMLInputElement && yearMaxEl.value) p.set('ymax', yearMaxEl.value);
+    if (heightMinEl instanceof HTMLInputElement && heightMinEl.value) p.set('hmin', heightMinEl.value);
+    if (heightMaxEl instanceof HTMLInputElement && heightMaxEl.value) p.set('hmax', heightMaxEl.value);
+    if (uvCheckbox instanceof HTMLInputElement && uvCheckbox.checked) p.set('uv', '1');
+    if (hasYearCheckbox instanceof HTMLInputElement && hasYearCheckbox.checked) p.set('hy', '1');
+    if (hasHeightCheckbox instanceof HTMLInputElement && hasHeightCheckbox.checked) p.set('hh', '1');
+    if (photoSelect instanceof HTMLSelectElement && photoSelect.value !== 'all') p.set('photo', photoSelect.value);
+    if (sortSelect instanceof HTMLSelectElement && sortSelect.value !== 'series') p.set('sort', sortSelect.value);
+    if (page > 1 && page <= totalPages) p.set('page', String(page));
+
+    const qs = p.toString();
+    history.replaceState(null, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+  };
+
+  const renderPager = (totalPages) => {
+    if (!pagerEl) return;
+    pagerEl.innerHTML = '';
+    if (totalPages <= 1) return;
+
+    const addBtn = (label, targetPage, active = false, disabled = false) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      btn.disabled = disabled;
+      btn.className = active
+        ? 'px-3.5 py-2 rounded-xl text-sm font-semibold bg-gold text-forest border border-gold cursor-pointer'
+        : 'px-3.5 py-2 rounded-xl text-sm bg-forest-light text-cream border border-forest-hover hover:border-gold/60 disabled:opacity-40 cursor-pointer';
+      btn.addEventListener('click', () => {
+        page = targetPage;
+        render();
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+      pagerEl.appendChild(btn);
+    };
+
+    const addDots = () => {
+      const s = document.createElement('span');
+      s.textContent = '…';
+      s.className = 'px-2 text-cream/50';
+      pagerEl.appendChild(s);
+    };
+
+    addBtn('← Predchádzajúca', page - 1, false, page === 1);
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || Math.abs(i - page) <= 1) {
+        addBtn(String(i), i, i === page, false);
+      } else if (i === 2 && page > 3) {
+        addDots();
+      } else if (i === totalPages - 1 && page < totalPages - 2) {
+        addDots();
+      }
+    }
+    addBtn('Ďalšia →', page + 1, false, page === totalPages);
+  };
+
+  const render = () => {
+    if (!grid) return;
+    syncAdvancedUi();
+    syncQuickSelects();
+    toggleGroupStyles(authorButtons, selectedAuthors, 'authorOption');
+    toggleGroupStyles(gwButtons, selectedGws, 'gwOption');
+    toggleGroupStyles(colorButtons, selectedColors, 'colorOption');
+    renderChips();
+
+    const activeCount = getActiveFilterCount();
+    if (advBadge) {
+      advBadge.textContent = String(activeCount);
+      advBadge.classList.toggle('hidden', activeCount === 0);
+    }
+    resetBtn?.classList.toggle('hidden', activeCount === 0);
+
+    const filtered = getFilteredSorted();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (page > totalPages) page = 1;
+
+    const start = (page - 1) * PAGE_SIZE;
+    const visible = filtered.slice(start, start + PAGE_SIZE);
+    const visibleSet = new Set(visible);
+
+    filtered.forEach((el) => grid.appendChild(el));
+    cards.forEach((el) => {
+      (/** @type {HTMLElement} */ (el)).style.display = visibleSet.has(el) ? '' : 'none';
+    });
+
+    if (countEl) {
+      countEl.textContent =
+        filtered.length === 0
+          ? 'Žiadne zhody'
+          : `Zobrazené ${visible.length} z ${filtered.length} (strana ${page}/${totalPages})`;
+    }
+
+    renderPager(totalPages);
+    syncUrl(totalPages);
+  };
+
+  const onFilterChange = () => {
+    page = 1;
+    render();
+  };
+
+  quickGw?.addEventListener('change', () => {
+    selectedGws.clear();
+    if (quickGw instanceof HTMLSelectElement && quickGw.value) selectedGws.add(quickGw.value);
+    onFilterChange();
+  });
+
+  quickAuthor?.addEventListener('change', () => {
+    selectedAuthors.clear();
+    if (quickAuthor instanceof HTMLSelectElement && quickAuthor.value) selectedAuthors.add(quickAuthor.value);
+    onFilterChange();
+  });
+
+  quickColor?.addEventListener('change', () => {
+    selectedColors.clear();
+    if (quickColor instanceof HTMLSelectElement && quickColor.value) selectedColors.add(quickColor.value);
+    onFilterChange();
+  });
+
+  quickDecade?.addEventListener('change', () => {
+    if (
+      !(quickDecade instanceof HTMLSelectElement) ||
+      !(yearMinEl instanceof HTMLInputElement) ||
+      !(yearMaxEl instanceof HTMLInputElement)
+    ) {
+      return;
+    }
+    if (!quickDecade.value) {
+      yearMinEl.value = '';
+      yearMaxEl.value = '';
+    } else {
+      const start = Number(quickDecade.value);
+      yearMinEl.value = String(start);
+      yearMaxEl.value = String(start + 9);
+    }
+    onFilterChange();
+  });
+
+  const bindToggleButtons = (buttons, set, attr) => {
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = /** @type {HTMLElement} */ (btn).dataset[attr] || '';
+        if (!val) return;
+        if (set.has(val)) set.delete(val);
+        else set.add(val);
+        onFilterChange();
+      });
+    });
+  };
+
+  bindToggleButtons(authorButtons, selectedAuthors, 'authorOption');
+  bindToggleButtons(gwButtons, selectedGws, 'gwOption');
+  bindToggleButtons(colorButtons, selectedColors, 'colorOption');
+
+  decadeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const start = Number((/** @type {HTMLElement} */ (btn).dataset.decade) || 0);
+      if (!start || !(yearMinEl instanceof HTMLInputElement) || !(yearMaxEl instanceof HTMLInputElement)) return;
+      yearMinEl.value = String(start);
+      yearMaxEl.value = String(start + 9);
+      onFilterChange();
+    });
+  });
+
+  heightPresetButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const spec = (/** @type {HTMLElement} */ (btn).dataset.heightPreset) || '';
+      const [minS, maxS] = spec.split('-');
+      if (heightMinEl instanceof HTMLInputElement) heightMinEl.value = minS || '';
+      if (heightMaxEl instanceof HTMLInputElement) heightMaxEl.value = maxS || '';
+      onFilterChange();
+    });
+  });
+
+  [codeInput, yearMinEl, yearMaxEl, heightMinEl, heightMaxEl].forEach((el) =>
+    el?.addEventListener('input', onFilterChange)
+  );
+  [uvCheckbox, hasYearCheckbox, hasHeightCheckbox, photoSelect, sortSelect].forEach((el) =>
+    el?.addEventListener('change', onFilterChange)
+  );
+
+  resetBtn?.addEventListener('click', () => {
+    selectedAuthors.clear();
+    selectedGws.clear();
+    selectedColors.clear();
+    if (authorSearch instanceof HTMLInputElement) authorSearch.value = '';
+    authorButtons.forEach((b) => (/** @type {HTMLElement} */ (b).style.display = ''));
+    [codeInput, yearMinEl, yearMaxEl, heightMinEl, heightMaxEl].forEach((el) => {
+      if (el instanceof HTMLInputElement) el.value = '';
+    });
+    [uvCheckbox, hasYearCheckbox, hasHeightCheckbox].forEach((el) => {
+      if (el instanceof HTMLInputElement) el.checked = false;
+    });
+    if (photoSelect instanceof HTMLSelectElement) photoSelect.value = 'all';
+    if (sortSelect instanceof HTMLSelectElement) sortSelect.value = 'series';
+    page = 1;
+    render();
+  });
+
+  render();
+</script>

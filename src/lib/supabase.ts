@@ -61,6 +61,7 @@ export async function loadAllGlassData() {
     return {
       id: item.id,
       model_code: item.model_code || "",
+      series: item.series || "",
       author: designerById[item.designer_id] || "",
       glassworks: glassworkById[item.glasswork_id] || "",
       shape: item.category || "",
