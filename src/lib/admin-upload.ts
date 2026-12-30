@@ -112,15 +112,26 @@ export async function convertImageToWebp(
   return new File([blob], `${baseName}-${suffix}.webp`, { type: "image/webp" });
 }
 
+function buildItemBaseFolder(slug = "", variantSlug = ""): string {
+  const cleanSlug = normalizeR2Folder(slug, "");
+  const cleanVariant = normalizeR2Folder(variantSlug, "");
+  if (!cleanSlug) return "";
+  return cleanVariant
+    ? `items/${cleanSlug}/variants/${cleanVariant}`
+    : `items/${cleanSlug}`;
+}
+
 export async function uploadItemPhotos(
   originalFile: File,
   token: string,
-  slug = ""
+  slug = "",
+  variantSlug = ""
 ): Promise<{ imageUrl: string; thumbUrl: string }> {
   const thumbFile = await createWebpThumbnail(originalFile, 400, 0.78);
-  const cleanSlug = normalizeR2Folder(slug, "");
-  const mainFolder = cleanSlug ? `items/${cleanSlug}/main` : "items";
-  const thumbsFolder = cleanSlug ? `items/${cleanSlug}/thumbs` : "thumbs";
+  const baseFolder = buildItemBaseFolder(slug, variantSlug);
+
+  const mainFolder = baseFolder ? `${baseFolder}/main` : "items";
+  const thumbsFolder = baseFolder ? `${baseFolder}/thumbs` : "thumbs";
 
   const [originalUpload, thumbUpload] = await Promise.all([
     uploadAssetToR2(originalFile, token, mainFolder),
@@ -136,10 +147,11 @@ export async function uploadItemPhotos(
 export async function uploadUvPhotoToR2(
   originalFile: File,
   token: string,
-  slug = ""
+  slug = "",
+  variantSlug = ""
 ): Promise<UploadedAsset> {
   const webpFile = await convertImageToWebp(originalFile, 1600, 0.85, "uv");
-  const cleanSlug = normalizeR2Folder(slug, "");
-  const uvFolder = cleanSlug ? `items/${cleanSlug}/uv` : "uv";
+  const baseFolder = buildItemBaseFolder(slug, variantSlug);
+  const uvFolder = baseFolder ? `${baseFolder}/uv` : "uv";
   return uploadAssetToR2(webpFile, token, uvFolder);
 }

@@ -15,7 +15,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           Glass Atlas • Správa katalógu
         </p>
         <h1 id="formHeading" class="font-display text-4xl text-cream tracking-tight">
-          Pridať, upraviť alebo zmazať model
+          Pridať, upraviť alebo zmazať model a farby
         </h1>
       </div>
       <a
@@ -39,6 +39,56 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           placeholder="Vlož ADMIN_UPLOAD_TOKEN (uloží sa len do sessionStorage)"
           class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
         />
+      </div>
+
+      <!-- Režim práce: nový model / nová farba k modelu / úprava farby -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-forest/45 border border-gold/35 rounded-2xl p-4">
+        <div>
+          <label for="save_mode" class="block text-xs font-semibold text-gold mb-1.5">
+            Režim ukladania
+          </label>
+          <select
+            id="save_mode"
+            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
+          >
+            <option value="new_item">Nový model + 1. farba</option>
+            <option value="add_variant">Pridať novú farbu k modelu</option>
+            <option value="edit_variant">Upraviť vybranú farbu</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="parent_item_select" class="block text-xs font-semibold text-gold mb-1.5">
+            Existujúci model (items)
+          </label>
+          <select
+            id="parent_item_select"
+            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
+          >
+            <option value="">— Vyber model —</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="variant_select" class="block text-xs font-semibold text-gold mb-1.5">
+            Variant / farba (item_variants)
+          </label>
+          <div class="flex items-center gap-2">
+            <select
+              id="variant_select"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
+            >
+              <option value="">— Nový variant —</option>
+            </select>
+            <button
+              id="deleteVariantBtn"
+              type="button"
+              class="hidden bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-xs font-semibold px-3 py-2 rounded-xl transition cursor-pointer shrink-0"
+            >
+              Zmazať farbu
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Autor & Skláreň -->
@@ -107,7 +157,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
         <div>
           <label for="item_id" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            ID / URL slug <span class="text-cream/45 font-normal">(generuje sa samo)</span>
+            ID / URL slug <span class="text-cream/45 font-normal">(pri rovnakej váze v inej výške doplň napr. -28)</span>
           </label>
           <input
             id="item_id"
@@ -147,12 +197,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       <div class="border-t border-forest-hover pt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label for="color" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Farba
+            Farba (variant)
           </label>
           <input
             id="color"
             type="text"
-            placeholder="napr. Jantárová, Zelená"
+            placeholder="napr. Akvamarín, Jantárová"
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
@@ -165,7 +215,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             id="height_cm"
             type="number"
             step="0.1"
-            placeholder="napr. 25"
+            placeholder="napr. 28"
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
@@ -177,18 +227,18 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           <input
             id="dimensions"
             type="text"
-            placeholder="napr. 25 × 12 cm"
+            placeholder="napr. Výška 28 cm"
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
       </div>
 
-      <!-- Obrázky (priamy upload do R2 + URL) -->
+      <!-- Obrázky pre aktuálny variant (priamy upload do R2 + URL) -->
       <div class="space-y-4 border-t border-forest-hover pt-5">
         <div class="bg-forest/40 border border-gold/30 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="main_photo_file" class="text-xs font-semibold text-gold">
-              Nahrať fotku z disku (items/&lt;slug&gt;/main + thumbs)
+              Nahrať fotku variantu z disku (items/&lt;slug&gt;/variants/&lt;farba&gt;/main + thumbs)
             </label>
             <span id="uploadStatusText" class="text-xs text-cream/70"></span>
           </div>
@@ -209,11 +259,11 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           </div>
         </div>
 
-        <!-- Samostatný upload UV fotky (items/<slug>/uv v .webp) -->
+        <!-- Samostatný upload UV fotky pre aktuálny variant -->
         <div class="bg-forest/40 border border-uv/35 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="uv_photo_file" class="text-xs font-semibold text-uv">
-              Nahrať UV fotku z disku (items/&lt;slug&gt;/uv v .webp)
+              Nahrať UV fotku variantu z disku (items/&lt;slug&gt;/variants/&lt;farba&gt;/uv v .webp)
             </label>
             <span id="uvUploadStatusText" class="text-xs text-cream/70"></span>
           </div>
@@ -243,25 +293,25 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
         <div>
           <label for="image_url" class="block text-xs font-semibold text-gold mb-1.5">
-            Hlavná fotka (URL z Cloudflare R2) *
+            Hlavná fotka variantu (URL z Cloudflare R2) *
           </label>
           <input
             id="image_url"
             type="url"
             required
-            placeholder="https://.../items/<slug>/main/..."
+            placeholder="https://.../items/<slug>/variants/<farba>/main/..."
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
 
         <div>
           <label for="thumb_url" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Miniatúra / thumbnail (URL)
+            Miniatúra / thumbnail variantu (URL)
           </label>
           <input
             id="thumb_url"
             type="url"
-            placeholder="https://.../items/<slug>/thumbs/..."
+            placeholder="https://.../items/<slug>/variants/<farba>/thumbs/..."
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
@@ -281,12 +331,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
           <div>
             <label for="uv_image_url" class="block text-xs font-semibold text-uv mb-1.5">
-              UV fotka (voliteľné URL)
+              UV fotka variantu (voliteľné URL)
             </label>
             <input
               id="uv_image_url"
               type="url"
-              placeholder="https://.../items/<slug>/uv/..."
+              placeholder="https://.../items/<slug>/variants/<farba>/uv/..."
               class="w-full bg-forest border border-forest-hover focus:border-uv rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
             />
           </div>
@@ -334,7 +384,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           type="button"
           class="hidden bg-forest border border-forest-hover hover:border-cream/40 text-cream/80 font-semibold text-sm px-6 py-3 rounded-full transition cursor-pointer"
         >
-          Zrušiť úpravu
+          Zrušiť režim / Reset
         </button>
         <button
           id="submitBtn"
@@ -346,7 +396,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       </div>
     </form>
 
-    <!-- STRÁNKOVANÝ ZOZNAM MODELOV (24 na stranu, vyhľadávanie priamo v Supabase) -->
+    <!-- STRÁNKOVANÝ ZOZNAM MODELOV -->
     <div class="bg-forest-light/85 border border-forest-hover rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-forest-hover pb-4">
         <h2 class="font-display text-2xl text-cream tracking-wide whitespace-nowrap">
@@ -396,13 +446,15 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     </div>
   </section>
 
-  <!-- Modulový skript pre R2 upload (hlavná fotka + UV fotka v podpriečinkoch) -->
+  <!-- Modulový skript pre R2 upload (hlavná fotka + UV fotka pre model alebo variant) -->
   <script>
     import { uploadItemPhotos, uploadUvPhotoToR2 } from '../../lib/admin-upload';
 
     const TOKEN_STORAGE_KEY = 'ga_admin_upload_token';
     const tokenInput = document.getElementById('admin_upload_token') as HTMLInputElement | null;
     const idInput = document.getElementById('item_id') as HTMLInputElement | null;
+    const colorInput = document.getElementById('color') as HTMLInputElement | null;
+    const saveModeSel = document.getElementById('save_mode') as HTMLSelectElement | null;
 
     const fileInput = document.getElementById('main_photo_file') as HTMLInputElement | null;
     const uploadBtn = document.getElementById('uploadPhotoBtn') as HTMLButtonElement | null;
@@ -427,10 +479,18 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       });
     }
 
+    function getVariantFolderSlug(): string {
+      const mode = saveModeSel?.value || 'new_item';
+      const color = (colorInput?.value || '').trim();
+      if (mode === 'new_item' && !color) return '';
+      return color || 'default';
+    }
+
     uploadBtn?.addEventListener('click', async () => {
       const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
       const file = fileInput?.files?.[0];
       const slug = (idInput?.value || '').trim();
+      const variantSlug = getVariantFolderSlug();
 
       if (!token) {
         if (uploadStatusText) uploadStatusText.textContent = 'Chýba Admin upload token.';
@@ -445,12 +505,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       if (uploadStatusText) uploadStatusText.textContent = 'Nahrávam originál a .webp náhľad...';
 
       try {
-        const { imageUrl, thumbUrl } = await uploadItemPhotos(file, token, slug);
+        const { imageUrl, thumbUrl } = await uploadItemPhotos(file, token, slug, variantSlug);
         if (imageUrlInput) imageUrlInput.value = imageUrl;
         if (thumbUrlInput) thumbUrlInput.value = thumbUrl;
         if (uploadStatusText) {
           uploadStatusText.textContent = slug
-            ? `Nahrané do items/${slug}/.`
+            ? `Nahrané do items/${slug}${variantSlug ? `/variants/${variantSlug}` : ''}/.`
             : 'Nahrané do R2.';
         }
       } catch (err: any) {
@@ -464,6 +524,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
       const rawFile = uvFileInput?.files?.[0];
       const slug = (idInput?.value || '').trim();
+      const variantSlug = getVariantFolderSlug();
 
       if (!token) {
         if (uvUploadStatusText) uvUploadStatusText.textContent = 'Chýba Admin upload token.';
@@ -478,12 +539,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       if (uvUploadStatusText) uvUploadStatusText.textContent = 'Upravujem do .webp a nahrávam UV...';
 
       try {
-        const { url } = await uploadUvPhotoToR2(rawFile, token, slug);
+        const { url } = await uploadUvPhotoToR2(rawFile, token, slug, variantSlug);
         if (uvImageUrlInput) uvImageUrlInput.value = url;
         if (uvReactiveCheckbox) uvReactiveCheckbox.checked = true;
         if (uvUploadStatusText) {
           uvUploadStatusText.textContent = slug
-            ? `UV (.webp) nahrané do items/${slug}/uv/.`
+            ? `UV (.webp) nahrané do items/${slug}${variantSlug ? `/variants/${variantSlug}` : ''}/uv/.`
             : 'UV (.webp) nahrané do uv/.';
         }
       } catch (err: any) {
@@ -525,6 +586,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       const deleteStatusEl = document.getElementById('deleteStatus');
       const submitBtn = document.getElementById('submitBtn');
       const cancelEditBtn = document.getElementById('cancelEditBtn');
+      const deleteVariantBtn = document.getElementById('deleteVariantBtn');
+
+      const saveModeSel = document.getElementById('save_mode');
+      const parentItemSel = document.getElementById('parent_item_select');
+      const variantSel = document.getElementById('variant_select');
+
       const designerSel = document.getElementById('designer_id');
       const newDesignerInput = document.getElementById('new_designer_name');
       const glassworkSel = document.getElementById('glasswork_id');
@@ -539,11 +606,14 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       const nextPageBtn = document.getElementById('nextPageBtn');
       const pageInfo = document.getElementById('pageInfo');
 
-      let editingId = null;
       let currentPage = 0;
       let currentQuery = '';
       let totalCount = 0;
       let searchTimer = null;
+
+      let loadedItemsById = {};
+      let loadedVariantsByItem = {};
+      let activeEditingVariantId = null;
 
       function slugify(str) {
         return (str || '')
@@ -568,7 +638,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       }
 
       function updateAutoSlug() {
-        if (editingId) return;
+        if (saveModeSel.value !== 'new_item') return;
         let designerName = '';
         if (designerSel.value === '__new__') {
           designerName = newDesignerInput.value.trim();
@@ -581,25 +651,6 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         idInput.value = parts.join('-');
       }
 
-      function resetFormMode() {
-        editingId = null;
-        form.reset();
-        idInput.disabled = false;
-        idInput.value = '';
-        newDesignerInput.classList.add('hidden');
-        newGlassworkInput.classList.add('hidden');
-        newDesignerInput.required = false;
-        newGlassworkInput.required = false;
-        const uvFile = document.getElementById('uv_photo_file');
-        const uvStatus = document.getElementById('uvUploadStatusText');
-        const mainStatus = document.getElementById('uploadStatusText');
-        if (uvFile) uvFile.value = '';
-        if (uvStatus) uvStatus.textContent = '';
-        if (mainStatus) mainStatus.textContent = '';
-        submitBtn.textContent = 'Uložiť do databázy';
-        cancelEditBtn.classList.add('hidden');
-      }
-
       function showStatus(el, msg, isError = false) {
         el.textContent = msg;
         el.className = isError
@@ -607,9 +658,184 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           : 'rounded-xl px-4 py-3 text-sm font-medium bg-forest border border-gold/60 text-gold';
       }
 
+      function clearVariantFields() {
+        activeEditingVariantId = null;
+        document.getElementById('color').value = '';
+        document.getElementById('height_cm').value = '';
+        document.getElementById('dimensions').value = '';
+        document.getElementById('image_url').value = '';
+        document.getElementById('thumb_url').value = '';
+        document.getElementById('bottom_image_url').value = '';
+        document.getElementById('uv_image_url').value = '';
+        document.getElementById('uv_reactive').checked = false;
+        document.getElementById('uv_note').value = '';
+        const mainFile = document.getElementById('main_photo_file');
+        const uvFile = document.getElementById('uv_photo_file');
+        const uvStatus = document.getElementById('uvUploadStatusText');
+        const mainStatus = document.getElementById('uploadStatusText');
+        if (mainFile) mainFile.value = '';
+        if (uvFile) uvFile.value = '';
+        if (uvStatus) uvStatus.textContent = '';
+        if (mainStatus) mainStatus.textContent = '';
+        deleteVariantBtn.classList.add('hidden');
+      }
+
+      function populateVariantDropdown(itemId, preselectVariantId = '') {
+        const variants = loadedVariantsByItem[itemId] || [];
+        variantSel.innerHTML = '<option value="">— Nový variant —</option>';
+        for (const v of variants) {
+          const labelParts = [
+            v.color || 'Bez farby',
+            v.height_cm ? `${v.height_cm} cm` : '',
+            v.uv_reactive ? 'UV' : '',
+          ].filter(Boolean);
+          const opt = new Option(labelParts.join(' • '), String(v.id ?? ''));
+          variantSel.add(opt);
+        }
+        if (preselectVariantId) {
+          variantSel.value = String(preselectVariantId);
+        }
+      }
+
+      function fillFormFromItem(itemId, variantId = '') {
+        const item = loadedItemsById[itemId];
+        if (!item) return;
+
+        const variants = loadedVariantsByItem[itemId] || [];
+        const chosenVariant =
+          variants.find((v) => String(v.id) === String(variantId)) ||
+          variants[0] ||
+          {};
+
+        designerSel.value = item.designer_id || '';
+        glassworkSel.value = item.glasswork_id || '';
+        newDesignerInput.classList.add('hidden');
+        newGlassworkInput.classList.add('hidden');
+        newDesignerInput.required = false;
+        newGlassworkInput.required = false;
+
+        modelInput.value = item.model_code || '';
+        idInput.value = item.id;
+        idInput.disabled = true;
+
+        document.getElementById('year_period').value = item.year_period || '';
+        document.getElementById('category').value = item.category || '';
+        const noteSk = typeof item.note === 'object' ? item.note?.sk || '' : item.note || '';
+        document.getElementById('note_sk').value = noteSk;
+
+        if (saveModeSel.value === 'add_variant') {
+          clearVariantFields();
+          submitBtn.textContent = 'Pridať farbu k modelu';
+          cancelEditBtn.classList.remove('hidden');
+          return;
+        }
+
+        activeEditingVariantId = chosenVariant.id ?? null;
+        document.getElementById('color').value = chosenVariant.color || '';
+        document.getElementById('height_cm').value = chosenVariant.height_cm ?? '';
+        document.getElementById('dimensions').value = chosenVariant.dimensions || '';
+        document.getElementById('image_url').value = chosenVariant.image_url || '';
+        document.getElementById('thumb_url').value = chosenVariant.thumb_url || '';
+        document.getElementById('bottom_image_url').value = chosenVariant.bottom_image_url || '';
+        document.getElementById('uv_image_url').value = chosenVariant.uv_image_url || '';
+        document.getElementById('uv_reactive').checked = Boolean(chosenVariant.uv_reactive);
+        document.getElementById('uv_note').value = chosenVariant.uv_note || '';
+
+        if (activeEditingVariantId) {
+          deleteVariantBtn.classList.remove('hidden');
+        } else {
+          deleteVariantBtn.classList.add('hidden');
+        }
+        submitBtn.textContent = 'Uložiť zmeny';
+        cancelEditBtn.classList.remove('hidden');
+      }
+
+      function resetFormMode() {
+        saveModeSel.value = 'new_item';
+        parentItemSel.value = '';
+        variantSel.innerHTML = '<option value="">— Nový variant —</option>';
+        form.reset();
+        idInput.disabled = false;
+        idInput.value = '';
+        newDesignerInput.classList.add('hidden');
+        newGlassworkInput.classList.add('hidden');
+        newDesignerInput.required = false;
+        newGlassworkInput.required = false;
+        clearVariantFields();
+        submitBtn.textContent = 'Uložiť do databázy';
+        cancelEditBtn.classList.add('hidden');
+      }
+
       cancelEditBtn.addEventListener('click', () => {
         resetFormMode();
         statusEl.className = 'hidden';
+      });
+
+      saveModeSel.addEventListener('change', () => {
+        const mode = saveModeSel.value;
+        if (mode === 'new_item') {
+          idInput.disabled = false;
+          clearVariantFields();
+          submitBtn.textContent = 'Uložiť do databázy';
+          return;
+        }
+        const selectedItemId = parentItemSel.value || Object.keys(loadedItemsById)[0] || '';
+        if (selectedItemId) {
+          parentItemSel.value = selectedItemId;
+          populateVariantDropdown(selectedItemId);
+          fillFormFromItem(selectedItemId, variantSel.value);
+        }
+      });
+
+      parentItemSel.addEventListener('change', () => {
+        const itemId = parentItemSel.value;
+        if (!itemId) return;
+        populateVariantDropdown(itemId);
+        if (saveModeSel.value === 'new_item') {
+          saveModeSel.value = 'edit_variant';
+        }
+        fillFormFromItem(itemId, variantSel.value);
+      });
+
+      variantSel.addEventListener('change', () => {
+        const itemId = parentItemSel.value;
+        const vId = variantSel.value;
+        if (!itemId) return;
+        if (!vId) {
+          saveModeSel.value = 'add_variant';
+          clearVariantFields();
+          submitBtn.textContent = 'Pridať farbu k modelu';
+          return;
+        }
+        saveModeSel.value = 'edit_variant';
+        fillFormFromItem(itemId, vId);
+      });
+
+      deleteVariantBtn.addEventListener('click', async () => {
+        if (!activeEditingVariantId) return;
+        if (!confirm('Naozaj chceš zmazať túto farebnú verziu?')) return;
+        deleteVariantBtn.disabled = true;
+        try {
+          const res = await fetch(
+            `${SUPABASE_URL}/item_variants?id=eq.${encodeURIComponent(activeEditingVariantId)}`,
+            { method: 'DELETE', headers: writeHeaders }
+          );
+          if (!res.ok) throw new Error(`item_variants (${res.status}): ${await res.text()}`);
+          showStatus(statusEl, 'Farebná verzia bola zmazaná.');
+          const currentItemId = parentItemSel.value;
+          await fetchPage(currentPage, currentQuery);
+          if (currentItemId && loadedItemsById[currentItemId]) {
+            parentItemSel.value = currentItemId;
+            populateVariantDropdown(currentItemId);
+            fillFormFromItem(currentItemId, '');
+          } else {
+            resetFormMode();
+          }
+        } catch (err) {
+          showStatus(statusEl, `Chyba pri mazaní farby: ${err.message}`, true);
+        } finally {
+          deleteVariantBtn.disabled = false;
+        }
       });
 
       designerSel.addEventListener('change', () => {
@@ -657,23 +883,36 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           totalCount = match ? Number(match[1]) : 0;
 
           const itemsRaw = await itemsRes.json();
+          loadedItemsById = Object.fromEntries(itemsRaw.map((i) => [i.id, i]));
+          loadedVariantsByItem = {};
 
-          let variantsByItem = {};
           if (itemsRaw.length > 0) {
             const ids = itemsRaw.map((i) => i.id).join(',');
             const varRes = await fetch(
-              `${SUPABASE_URL}/item_variants?item_id=in.(${encodeURIComponent(ids).replace(/%2C/g, ',')})`,
+              `${SUPABASE_URL}/item_variants?item_id=in.(${encodeURIComponent(ids).replace(/%2C/g, ',')})&order=id.asc`,
               { headers: baseHeaders }
             );
             if (varRes.ok) {
               const variantsRaw = await varRes.json();
               for (const v of variantsRaw) {
-                if (!variantsByItem[v.item_id]) variantsByItem[v.item_id] = v;
+                if (!loadedVariantsByItem[v.item_id]) loadedVariantsByItem[v.item_id] = [];
+                loadedVariantsByItem[v.item_id].push(v);
               }
             }
           }
 
-          renderItems(itemsRaw, variantsByItem);
+          const prevSelected = parentItemSel.value;
+          parentItemSel.innerHTML = '<option value="">— Vyber model —</option>';
+          for (const item of itemsRaw) {
+            const author = designerNameById[item.designer_id] || item.title || item.id;
+            const opt = new Option(`${author} — ${item.model_code || item.id}`, item.id);
+            parentItemSel.add(opt);
+          }
+          if (prevSelected && loadedItemsById[prevSelected]) {
+            parentItemSel.value = prevSelected;
+          }
+
+          renderItems(itemsRaw, loadedVariantsByItem);
           updatePagination();
         } catch (err) {
           itemsListEl.innerHTML = `<p class="text-sm text-red-300 py-6" style="grid-column: 1 / -1;">Chyba pri načítaní: ${escapeHtml(err.message)}</p>`;
@@ -688,70 +927,82 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
         itemsListEl.innerHTML = '';
         for (const item of itemsRaw) {
-          const v = variantsByItem[item.id] || {};
+          const variants = variantsByItem[item.id] || [];
+          const firstVariant = variants[0] || {};
           const author = designerNameById[item.designer_id] || item.title || 'Neznámy autor';
           const glasswork = glassworkNameById[item.glasswork_id] || '—';
           const code = item.model_code || '—';
-          const noteSk = typeof item.note === 'object' ? item.note?.sk || '' : item.note || '';
-          const thumbSrc = getThumbSrc(v);
+          const thumbSrc = getThumbSrc(firstVariant);
 
           const card = document.createElement('div');
-          card.style.cssText = 'content-visibility: auto; contain-intrinsic-size: 0 74px;';
-          card.className = 'flex items-center justify-between gap-3 bg-forest/35 border border-forest-hover/70 p-3 rounded-2xl';
+          card.style.cssText = 'content-visibility: auto; contain-intrinsic-size: 0 92px;';
+          card.className = 'flex flex-col gap-2.5 bg-forest/35 border border-forest-hover/70 p-3 rounded-2xl';
 
           const thumbHtml = thumbSrc
             ? `<img src="${escapeHtml(thumbSrc)}" alt="" loading="lazy" decoding="async" fetchpriority="low" style="width: 48px; height: 48px; min-width: 48px; max-width: 48px; object-fit: cover;" class="rounded-xl bg-forest border border-forest-hover shrink-0" />`
             : `<div style="width: 48px; height: 48px; min-width: 48px;" class="rounded-xl bg-forest border border-forest-hover shrink-0 flex items-center justify-center text-[10px] text-cream/40">Bez</div>`;
 
+          const chipsHtml = variants.length
+            ? variants
+                .map(
+                  (v) =>
+                    `<button type="button" data-variant-id="${escapeHtml(v.id ?? '')}" class="var-chip bg-forest/80 hover:bg-forest-hover text-cream/90 border border-forest-hover hover:border-gold/60 text-[10px] px-2 py-0.5 rounded-full transition cursor-pointer">${escapeHtml(v.color || 'Variant')}${v.height_cm ? ` ${escapeHtml(v.height_cm)}cm` : ''}</button>`
+                )
+                .join('')
+            : '<span class="text-[10px] text-cream/40">0 variantov</span>';
+
           card.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0 flex-1">
-              ${thumbHtml}
-              <div class="min-w-0 flex-1">
-                <p class="text-sm font-semibold text-gold truncate">${escapeHtml(author)} — ${escapeHtml(code)}</p>
-                <p class="text-xs text-cream/65 truncate mt-0.5">${escapeHtml(glasswork)}${item.year_period ? ` • ${escapeHtml(item.year_period)}` : ''}${v.height_cm ? ` • ${escapeHtml(v.height_cm)} cm` : ''}</p>
-                <p class="text-[11px] text-cream/40 truncate">${escapeHtml(item.id)}</p>
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                ${thumbHtml}
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-semibold text-gold truncate">${escapeHtml(author)} — ${escapeHtml(code)}</p>
+                  <p class="text-xs text-cream/65 truncate mt-0.5">${escapeHtml(glasswork)}${item.year_period ? ` • ${escapeHtml(item.year_period)}` : ''} • ${variants.length} ${variants.length === 1 ? 'farba' : 'farby/varianty'}</p>
+                  <p class="text-[11px] text-cream/40 truncate">${escapeHtml(item.id)}</p>
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 shrink-0">
+                <button type="button" class="add-var-btn bg-forest hover:bg-forest-hover text-cream border border-forest-hover hover:border-gold/60 text-[11px] font-semibold px-2.5 py-1 rounded-full transition cursor-pointer whitespace-nowrap">+ Farba</button>
+                <button type="button" class="edit-btn bg-forest hover:bg-forest-hover text-gold border border-gold/40 hover:border-gold text-[11px] font-semibold px-3 py-1 rounded-full transition cursor-pointer whitespace-nowrap">Upraviť</button>
+                <button type="button" class="del-btn bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-[11px] font-semibold px-3 py-1 rounded-full transition cursor-pointer whitespace-nowrap">Zmazať</button>
               </div>
             </div>
-            <div class="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 shrink-0">
-              <button type="button" class="edit-btn bg-forest hover:bg-forest-hover text-gold border border-gold/40 hover:border-gold text-[11px] font-semibold px-3 py-1 rounded-full transition cursor-pointer whitespace-nowrap">Upraviť</button>
-              <button type="button" class="del-btn bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-[11px] font-semibold px-3 py-1 rounded-full transition cursor-pointer whitespace-nowrap">Zmazať</button>
-            </div>
+            <div class="flex flex-wrap items-center gap-1.5">${chipsHtml}</div>
           `;
 
+          card.querySelector('.add-var-btn').addEventListener('click', () => {
+            parentItemSel.value = item.id;
+            saveModeSel.value = 'add_variant';
+            populateVariantDropdown(item.id);
+            fillFormFromItem(item.id, '');
+            showStatus(statusEl, `Pridávaš novú farbu k modelu: ${item.id}`);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+
           card.querySelector('.edit-btn').addEventListener('click', () => {
-            editingId = item.id;
-            designerSel.value = item.designer_id || '';
-            glassworkSel.value = item.glasswork_id || '';
-            newDesignerInput.classList.add('hidden');
-            newGlassworkInput.classList.add('hidden');
-            newDesignerInput.required = false;
-            newGlassworkInput.required = false;
-
-            modelInput.value = item.model_code || '';
-            idInput.value = item.id;
-            idInput.disabled = true;
-            document.getElementById('year_period').value = item.year_period || '';
-            document.getElementById('category').value = item.category || '';
-            document.getElementById('color').value = v.color || '';
-            document.getElementById('height_cm').value = v.height_cm ?? '';
-            document.getElementById('dimensions').value = v.dimensions || '';
-            document.getElementById('image_url').value = v.image_url || '';
-            document.getElementById('thumb_url').value = v.thumb_url || '';
-            document.getElementById('bottom_image_url').value = v.bottom_image_url || '';
-            document.getElementById('uv_image_url').value = v.uv_image_url || '';
-            document.getElementById('uv_reactive').checked = Boolean(v.uv_reactive);
-            document.getElementById('uv_note').value = v.uv_note || '';
-            document.getElementById('note_sk').value = noteSk;
-
-            submitBtn.textContent = 'Uložiť zmeny';
-            cancelEditBtn.classList.remove('hidden');
+            parentItemSel.value = item.id;
+            saveModeSel.value = 'edit_variant';
+            populateVariantDropdown(item.id, firstVariant.id || '');
+            fillFormFromItem(item.id, firstVariant.id || '');
             showStatus(statusEl, `Upravuješ model: ${item.id}`);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           });
 
+          card.querySelectorAll('.var-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+              const vId = chip.getAttribute('data-variant-id') || '';
+              parentItemSel.value = item.id;
+              saveModeSel.value = 'edit_variant';
+              populateVariantDropdown(item.id, vId);
+              fillFormFromItem(item.id, vId);
+              showStatus(statusEl, `Upravuješ variant (${vId}) modelu: ${item.id}`);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+          });
+
           card.querySelector('.del-btn').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
-            if (!confirm(`Naozaj chceš natrvalo zmazať model "${author} – ${code}" (${item.id})?`)) return;
+            if (!confirm(`Naozaj chceš natrvalo zmazať model "${author} – ${code}" (${item.id}) vrátane všetkých farieb?`)) return;
             btn.disabled = true;
             btn.textContent = 'Mažem...';
             try {
@@ -768,6 +1019,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
               if (!delItemRes.ok) throw new Error(`items (${delItemRes.status})`);
 
               showStatus(deleteStatusEl, `Model "${author} – ${code}" bol odstránený.`);
+              if (parentItemSel.value === item.id) resetFormMode();
               fetchPage(currentPage, currentQuery);
             } catch (err) {
               showStatus(deleteStatusEl, `Chyba pri mazaní: ${err.message}`, true);
@@ -815,7 +1067,8 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         submitBtn.disabled = true;
-        submitBtn.textContent = editingId ? 'Ukladám zmeny...' : 'Ukladám...';
+        const mode = saveModeSel.value;
+        submitBtn.textContent = mode === 'new_item' ? 'Ukladám...' : 'Ukladám zmeny...';
 
         try {
           let designerId = designerSel.value;
@@ -858,7 +1111,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             glassworkSel.add(opt);
           }
 
-          const itemId = editingId || idInput.value.trim();
+          const itemId = mode === 'new_item' ? idInput.value.trim() : parentItemSel.value || idInput.value.trim();
           const modelCodeVal = modelInput.value.trim();
           const heightVal = document.getElementById('height_cm').value;
 
@@ -888,21 +1141,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             bottom_image_url: document.getElementById('bottom_image_url').value.trim() || null,
           };
 
-          if (editingId) {
-            const itemRes = await fetch(
-              `${SUPABASE_URL}/items?id=eq.${encodeURIComponent(editingId)}`,
-              { method: 'PATCH', headers: writeHeaders, body: JSON.stringify(itemPayload) }
-            );
-            if (!itemRes.ok) throw new Error(`items (${itemRes.status}): ${await itemRes.text()}`);
-
-            const varRes = await fetch(
-              `${SUPABASE_URL}/item_variants?item_id=eq.${encodeURIComponent(editingId)}`,
-              { method: 'PATCH', headers: writeHeaders, body: JSON.stringify(variantPayload) }
-            );
-            if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
-
-            showStatus(statusEl, `Hotovo! Model "${editingId}" bol upravený.`);
-          } else {
+          if (mode === 'new_item') {
             const itemRes = await fetch(`${SUPABASE_URL}/items`, {
               method: 'POST',
               headers: writeHeaders,
@@ -917,16 +1156,52 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             });
             if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
 
-            showStatus(statusEl, `Hotovo! Model "${itemId}" bol pridaný do katalógu.`);
+            showStatus(statusEl, `Hotovo! Model "${itemId}" bol pridaný s 1. farbou.`);
+            resetFormMode();
+          } else if (mode === 'add_variant') {
+            const itemRes = await fetch(
+              `${SUPABASE_URL}/items?id=eq.${encodeURIComponent(itemId)}`,
+              { method: 'PATCH', headers: writeHeaders, body: JSON.stringify(itemPayload) }
+            );
+            if (!itemRes.ok) throw new Error(`items (${itemRes.status}): ${await itemRes.text()}`);
+
+            const varRes = await fetch(`${SUPABASE_URL}/item_variants`, {
+              method: 'POST',
+              headers: writeHeaders,
+              body: JSON.stringify({ item_id: itemId, ...variantPayload }),
+            });
+            if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
+
+            showStatus(statusEl, `Hotovo! K modelu "${itemId}" bola pridaná nová farebná verzia.`);
+            resetFormMode();
+          } else {
+            const itemRes = await fetch(
+              `${SUPABASE_URL}/items?id=eq.${encodeURIComponent(itemId)}`,
+              { method: 'PATCH', headers: writeHeaders, body: JSON.stringify(itemPayload) }
+            );
+            if (!itemRes.ok) throw new Error(`items (${itemRes.status}): ${await itemRes.text()}`);
+
+            const varUrl = activeEditingVariantId
+              ? `${SUPABASE_URL}/item_variants?id=eq.${encodeURIComponent(activeEditingVariantId)}`
+              : `${SUPABASE_URL}/item_variants?item_id=eq.${encodeURIComponent(itemId)}`;
+
+            const varRes = await fetch(varUrl, {
+              method: 'PATCH',
+              headers: writeHeaders,
+              body: JSON.stringify(variantPayload),
+            });
+            if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
+
+            showStatus(statusEl, `Hotovo! Variant modelu "${itemId}" bol upravený.`);
+            resetFormMode();
           }
 
-          resetFormMode();
-          fetchPage(currentPage, currentQuery);
+          await fetchPage(currentPage, currentQuery);
         } catch (err) {
           showStatus(statusEl, `Chyba pri ukladaní: ${err.message}`, true);
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = editingId ? 'Uložiť zmeny' : 'Uložiť do databázy';
+          submitBtn.textContent = saveModeSel.value === 'new_item' ? 'Uložiť do databázy' : 'Uložiť zmeny';
         }
       });
 
