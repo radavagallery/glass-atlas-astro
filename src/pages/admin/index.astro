@@ -624,6 +624,15 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           .replace(/^-+|-+$/g, '');
       }
 
+      function buildVariantId(itemId, color) {
+        const base = [itemId, slugify(color || 'variant')].filter(Boolean).join('-');
+        const suffix =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID().slice(0, 6)
+            : Date.now().toString(36);
+        return `${base}-${suffix}`;
+      }
+
       function escapeHtml(str) {
         return String(str ?? '')
           .replace(/&/g, '&amp;')
@@ -1149,10 +1158,11 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             });
             if (!itemRes.ok) throw new Error(`items (${itemRes.status}): ${await itemRes.text()}`);
 
+            const variantId = buildVariantId(itemId, variantPayload.color);
             const varRes = await fetch(`${SUPABASE_URL}/item_variants`, {
               method: 'POST',
               headers: writeHeaders,
-              body: JSON.stringify({ item_id: itemId, ...variantPayload }),
+              body: JSON.stringify({ id: variantId, item_id: itemId, ...variantPayload }),
             });
             if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
 
@@ -1165,10 +1175,11 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             );
             if (!itemRes.ok) throw new Error(`items (${itemRes.status}): ${await itemRes.text()}`);
 
+            const variantId = buildVariantId(itemId, variantPayload.color);
             const varRes = await fetch(`${SUPABASE_URL}/item_variants`, {
               method: 'POST',
               headers: writeHeaders,
-              body: JSON.stringify({ item_id: itemId, ...variantPayload }),
+              body: JSON.stringify({ id: variantId, item_id: itemId, ...variantPayload }),
             });
             if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
 
