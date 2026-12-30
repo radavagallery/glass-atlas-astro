@@ -1,5 +1,6 @@
 {
-  // ...
+  "name": "glass-atlas-astro",
+  "compatibility_date": "2026-03-01",
   "images": {
     "binding": "IMAGES"
   },
@@ -14,6 +15,5 @@
       "binding": "SESSION",
       "id": "7995b1a734b54a7aacab53f61670c81f"
     }
-  ],
-  // ...
+  ]
 }

@@ -24,11 +24,7 @@ var jsonResponse = (data, status = 200) => new Response(JSON.stringify(data), {
 		"Cache-Control": "no-store"
 	}
 });
-var getRuntimeEnv = (locals) => {
-	const fromLocals = locals?.runtime?.env;
-	if (fromLocals && typeof fromLocals === "object") return fromLocals;
-	return env ?? {};
-};
+var getRuntimeEnv = () => env ?? {};
 var getEnvValue = (runtimeEnv, key) => {
 	const fromRuntime = runtimeEnv[key];
 	if (typeof fromRuntime === "string" && fromRuntime.length > 0) return fromRuntime;
@@ -69,8 +65,8 @@ var OPTIONS = async () => new Response(null, {
 		"Access-Control-Allow-Headers": "Authorization, Content-Type"
 	}
 });
-var POST = async ({ request, locals }) => {
-	const runtimeEnv = getRuntimeEnv(locals);
+var POST = async ({ request }) => {
+	const runtimeEnv = getRuntimeEnv();
 	const secret = getEnvValue(runtimeEnv, "ADMIN_UPLOAD_TOKEN");
 	if (!isValidBearerToken(request.headers.get("authorization") || "", secret)) return jsonResponse({ error: "Unauthorized" }, 401);
 	let formData;
@@ -90,9 +86,10 @@ var POST = async ({ request, locals }) => {
 	if (!bucket || typeof bucket.put !== "function" || !publicBase) return jsonResponse({ error: "Missing R2_BUCKET binding or R2_PUBLIC_BASE" }, 500);
 	const key = `${sanitizeFolder(String(formData.get("folder") || "items"))}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
 	const body = new Uint8Array(await file.arrayBuffer());
+	const contentType = file.type || `image/${ext === "jpg" ? "jpeg" : ext}`;
 	try {
 		await bucket.put(key, body, { httpMetadata: {
-			contentType: file.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+			contentType,
 			cacheControl: "public, max-age=31536000, immutable"
 		} });
 	} catch (err) {
@@ -110,4 +107,4 @@ var POST = async ({ request, locals }) => {
 var page = () => upload_image_exports;
 export { page };
 
-//# sourceMappingURL=upload-image_Bb8uDhZY.mjs.map
+//# sourceMappingURL=upload-image_CBZ7D4bY.mjs.map

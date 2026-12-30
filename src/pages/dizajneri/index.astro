@@ -1,0 +1,517 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { loadAllGlassData } from '../../lib/supabase';
+
+const { designers = [], glassworks = [], items = [], variants = [] } = await loadAllGlassData();
+
+const glassworkById = new Map((glassworks || []).map((g: any) => [String(g.id), g]));
+
+const variantsByItemId = new Map<string, any[]>();
+for (const v of variants || []) {
+  if (!v?.item_id) continue;
+  const key = String(v.item_id);
+  const list = variantsByItemId.get(key) || [];
+  list.push(v);
+  variantsByItemId.set(key, list);
+}
+
+const slugify = (str: string) =>
+  String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const getSurname = (fullName: string) => {
+  const cleaned = String(fullName || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/,.*$/, '')
+    .trim();
+  if (!cleaned) return '';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  return parts[parts.length - 1] || cleaned;
+};
+
+const itemsByDesignerKey = new Map<string, any[]>();
+for (const it of items || []) {
+  const keys = new Set<string>();
+  if (it?.designer_id) keys.add(String(it.designer_id).trim().toLowerCase());
+  if (it?.designer_slug) keys.add(String(it.designer_slug).trim().toLowerCase());
+  if (it?.author) keys.add(slugify(String(it.author)));
+
+  for (const k of keys) {
+    if (!k) continue;
+    const list = itemsByDesignerKey.get(k) || [];
+    list.push(it);
+    itemsByDesignerKey.set(k, list);
+  }
+}
+
+const designerEntries = (designers || [])
+  .map((d: any) => {
+    const dId = String(d.id || '').trim();
+    const dName = String(d.name || d.title || 'Neznámy autor').trim();
+    const dSlug = String(d.slug || dId || slugify(dName)).trim();
+    const surname = getSurname(dName);
+
+    const lookupKeys = [dId, dSlug, slugify(dName)]
+      .map((k) => k.toLowerCase())
+      .filter(Boolean);
+
+    const seenItemIds = new Set<string>();
+    const authorItems: any[] = [];
+    for (const k of lookupKeys) {
+      const matched = itemsByDesignerKey.get(k) || [];
+      for (const it of matched) {
+        const itKey = String(it.id || `${it.title}-${it.model_code}`);
+        if (!seenItemIds.has(itKey)) {
+          seenItemIds.add(itKey);
+          authorItems.push(it);
+        }
+      }
+    }
+
+    const gwNames = new Set<string>();
+    const decadesNum = new Set<number>();
+    let variantCount = 0;
+    let previewImg = String(d.portrait_url || d.image_url || '').trim();
+
+    for (const it of authorItems) {
+      const gw = glassworkById.get(String(it.glasswork_id || ''));
+      const gwName = String(gw?.name || it.glassworks || '').trim();
+      if (gwName) gwNames.add(gwName);
+
+      const yr = String(it.year_period || it.year || '').trim();
+      const m = yr.match(/(19\d\d|20\d\d)/);
+      if (m) {
+        const decade = Math.floor(Number(m[1]) / 10) * 10;
+        decadesNum.add(decade);
+      }
+
+      const vars = variantsByItemId.get(String(it.id)) || [];
+      variantCount += vars.length;
+
+      if (!previewImg) {
+        const firstVar = vars[0];
+        previewImg = String(
+          firstVar?.thumb_url || firstVar?.image_url || it.thumbImage || it.image || ''
+        ).trim();
+      }
+    }
+
+    const itemCount = authorItems.length;
+    const totalUnits = itemCount + variantCount;
+
+    const sortedDecades = Array.from(decadesNum).sort((a, b) => a - b);
+    const decadeRange =
+      sortedDecades.length === 0
+        ? ''
+        : sortedDecades.length === 1
+          ? `${sortedDecades[0]}s`
+          : `${sortedDecades[0]}s–${sortedDecades[sortedDecades.length - 1]}s`;
+
+    const yearsLabel =
+      d.birth_year || d.death_year
+        ? `${d.birth_year || '?'}–${d.death_year || ''}`
+        : '';
+
+    const firstChar =
+      surname
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .charAt(0)
+        .toUpperCase() || '#';
+
+    const gwList = Array.from(gwNames).sort((a, b) => a.localeCompare(b, 'sk'));
+
+    return {
+      id: dId,
+      slug: dSlug,
+      name: dName,
+      surname,
+      letter: /[A-Z]/.test(firstChar) ? firstChar : '#',
+      yearsLabel,
+      previewImg,
+      itemCount,
+      variantCount,
+      totalUnits,
+      glassworks: gwList,
+      decadeRange,
+    };
+  })
+  .sort((a: any, b: any) => {
+    const surnameCmp = a.surname.localeCompare(b.surname, 'sk', { sensitivity: 'base' });
+    if (surnameCmp !== 0) return surnameCmp;
+    return a.name.localeCompare(b.name, 'sk', { sensitivity: 'base' });
+  });
+
+const featuredDesigners = designerEntries.filter((d: any) => d.itemCount > 0);
+const registerDesigners = designerEntries.filter((d: any) => d.itemCount === 0);
+
+const registerByLetter = new Map<string, any[]>();
+for (const d of registerDesigners) {
+  const list = registerByLetter.get(d.letter) || [];
+  list.push(d);
+  registerByLetter.set(d.letter, list);
+}
+const registerLetters = Array.from(registerByLetter.keys()).sort((a, b) =>
+  a.localeCompare(b, 'en')
+);
+
+const allGlassworkNames = Array.from(
+  new Set(designerEntries.flatMap((c: any) => c.glassworks))
+).sort((a, b) => a.localeCompare(b, 'sk'));
+
+const activeLetters = Array.from(new Set(designerEntries.map((c: any) => c.letter))).sort((a, b) =>
+  a.localeCompare(b, 'en')
+);
+
+const totalModelsLinked = featuredDesigners.reduce((sum: number, c: any) => sum + c.itemCount, 0);
+const totalVariantPhotos = featuredDesigners.reduce((sum: number, c: any) => sum + c.totalUnits, 0);
+
+const featuredCount = featuredDesigners.length;
+const featuredLabel =
+  featuredCount === 1
+    ? 'autor'
+    : featuredCount >= 2 && featuredCount <= 4
+      ? 'autori'
+      : 'autorov';
+---
+
+<Layout
+  title="Dizajnéri | Glass Atlas"
+  description="Prehľad autorov a dizajnérov československého autorského a hutného skla, ich sklární a modelov v katalógu Glass Atlas."
+>
+  <section class="fade-in space-y-9">
+    <!-- Hlavička -->
+    <div class="border-b border-forest-light pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <div class="space-y-2 max-w-2xl">
+        <p class="text-gold text-xs uppercase tracking-widest font-semibold">
+          Glass Atlas • Autorský register
+        </p>
+        <h1 class="font-display text-4xl sm:text-5xl text-cream tracking-tight">
+          Dizajnéri
+        </h1>
+        <p class="text-sm text-cream/75 leading-relaxed">
+          Archív návrhárov československého hutného, lisovaného a brúseného skla. Zastúpení autori majú ukážku modelov, zvyšok je vedený v encyklopedickom registri.
+        </p>
+      </div>
+
+      <!-- 3 bubliny: 1. autori, 2. modely, 3. farebných prevedení -->
+      <div class="grid grid-cols-3 gap-3 shrink-0">
+        <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
+          <p class="font-display text-2xl text-gold">{designerEntries.length}</p>
+          <p class="text-[11px] text-cream/65">autorov</p>
+        </div>
+        <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
+          <p class="font-display text-2xl text-gold">{totalModelsLinked}</p>
+          <p class="text-[11px] text-cream/65">modelov</p>
+        </div>
+        <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
+          <p class="font-display text-2xl text-gold">{totalVariantPhotos}</p>
+          <p class="text-[11px] text-cream/65">farebných prevedení</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kompaktný panel filtrov — vždy 1 riadok, končí pri Reset -->
+    <div
+      style="display: inline-flex; flex-direction: column; gap: 14px; width: fit-content; max-width: 100%;"
+      class="bg-forest-light/65 border border-forest-hover rounded-2xl p-4 sm:px-5 sm:py-4"
+    >
+      <div style="display: flex; flex-wrap: nowrap; align-items: center; gap: 10px;">
+        <input
+          id="designerSearchInput"
+          type="search"
+          placeholder="Hľadať autora..."
+          style="width: 280px; flex-shrink: 1; min-width: 140px; height: 42px; padding: 0 14px;"
+          class="bg-forest border border-forest-hover focus:border-gold/70 rounded-xl text-sm text-cream placeholder:text-cream/45 focus:outline-none transition"
+        />
+
+        <select
+          id="designerGlassworkFilter"
+          style="width: 200px; flex-shrink: 0; height: 42px; padding: 0 12px;"
+          class="bg-forest border border-forest-hover focus:border-gold/70 rounded-xl text-sm text-cream focus:outline-none transition cursor-pointer"
+        >
+          <option value="">Všetky sklárne</option>
+          {allGlassworkNames.map((gw) => (
+            <option value={gw}>{gw}</option>
+          ))}
+        </select>
+
+        <button
+          id="resetDesignerFilters"
+          type="button"
+          style="flex-shrink: 0; height: 42px; padding: 0 16px;"
+          class="appearance-none bg-forest hover:bg-forest-hover text-cream/80 hover:text-gold border border-forest-hover text-xs font-medium rounded-xl transition cursor-pointer"
+        >
+          Reset
+        </button>
+      </div>
+
+      <!-- A–Z pás podľa priezviska -->
+      <div style="display: flex; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 2px;">
+        <span class="text-xs uppercase tracking-wider text-cream/55 font-medium shrink-0 mr-1">
+          A–Z
+        </span>
+        <button
+          type="button"
+          data-letter=""
+          class="letter-btn appearance-none shrink-0 h-9 px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-gold text-forest cursor-pointer transition"
+        >
+          Všetko
+        </button>
+        {activeLetters.map((ch) => (
+          <button
+            type="button"
+            data-letter={ch}
+            class="letter-btn appearance-none shrink-0 h-9 min-w-[2.4rem] px-2.5 rounded-xl text-sm font-medium bg-forest/90 text-cream/85 border border-forest-hover hover:border-gold/60 hover:text-gold cursor-pointer transition"
+          >
+            {ch}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <!-- 1. ÚROVEŇ: Zastúpení autori (3 stĺpce, iba jedna náhľadová fotka) -->
+    {featuredDesigners.length > 0 && (
+      <div class="space-y-4">
+        <div class="flex items-baseline justify-between gap-4">
+          <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight">
+            Zastúpení autori
+          </h2>
+          <span class="text-xs text-cream/55 font-medium">
+            {featuredCount} {featuredLabel} s katalogizovanými modelmi
+          </span>
+        </div>
+
+        <div
+          id="featuredGrid"
+          style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px;"
+        >
+          {featuredDesigners.map((d: any) => {
+            const visibleGws = d.glassworks.slice(0, 2);
+            const extraGws = Math.max(0, d.glassworks.length - visibleGws.length);
+
+            return (
+              <a
+                href={`/dizajneri/${d.slug}/`}
+                data-designer-card
+                data-name={d.name.toLowerCase()}
+                data-letter={d.letter}
+                data-glassworks={d.glassworks.join('|').toLowerCase()}
+                class="group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-2xl p-5 transition flex flex-col justify-between shadow-lg"
+              >
+                <div class="flex items-center gap-4 pb-4">
+                  {d.previewImg && (
+                    <div
+                      style="width: 64px; height: 64px; min-width: 64px; min-height: 64px; max-width: 64px; max-height: 64px; overflow: hidden; border-radius: 14px;"
+                      class="bg-forest border border-gold/25 shrink-0"
+                    >
+                      <img
+                        src={d.previewImg}
+                        alt={d.name}
+                        loading="lazy"
+                        style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                        class="group-hover:scale-105 transition"
+                      />
+                    </div>
+                  )}
+
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="font-display text-xl text-gold group-hover:text-gold-hover leading-tight truncate">
+                        {d.name}
+                      </h3>
+                      <span class="text-sm text-gold/70 group-hover:text-gold group-hover:translate-x-0.5 transition shrink-0">
+                        &rarr;
+                      </span>
+                    </div>
+                    <p class="text-xs text-cream/70">
+                      <strong class="text-cream font-semibold">{d.itemCount}</strong>{' '}
+                      {d.itemCount === 1 ? 'model' : d.itemCount >= 2 && d.itemCount <= 4 ? 'modely' : 'modelov'}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  style="border-top: 1px solid rgba(255, 255, 255, 0.08);"
+                  class="pt-3 flex items-center justify-between gap-2 min-w-0"
+                >
+                  <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                    {visibleGws.map((gw: string) => (
+                      <span class="text-[11px] bg-forest text-cream/85 border border-forest-hover rounded-full px-2.5 py-0.5 truncate">
+                        {gw}
+                      </span>
+                    ))}
+                    {extraGws > 0 && (
+                      <span class="text-[10px] text-cream/55 font-medium shrink-0">
+                        +{extraGws}
+                      </span>
+                    )}
+                  </div>
+
+                  {d.decadeRange && (
+                    <span class="text-[11px] bg-gold/10 text-gold border border-gold/30 rounded-full px-2.5 py-0.5 shrink-0 font-medium">
+                      {d.decadeRange}
+                    </span>
+                  )}
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    )}
+
+    <!-- 2. ÚROVEŇ: Encyklopedický register -->
+    {registerDesigners.length > 0 && (
+      <div id="registerSection" class="space-y-5 pt-4 border-t border-forest-light">
+        <div class="flex items-baseline justify-between gap-4">
+          <div>
+            <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight">
+              Kompletný register autorov
+            </h2>
+            <p class="text-xs text-cream/60 mt-0.5">
+              Autori zatiaľ bez nahratých modelov v katalógu
+            </p>
+          </div>
+          <span class="text-xs text-cream/55 font-medium shrink-0">
+            {registerDesigners.length} mien
+          </span>
+        </div>
+
+        <div class="space-y-6">
+          {registerLetters.map((letter) => {
+            const group = registerByLetter.get(letter) || [];
+            return (
+              <div
+                data-register-group
+                data-letter={letter}
+                class="bg-forest-light/40 border border-forest-hover/70 rounded-3xl p-4 sm:p-5 space-y-3"
+              >
+                <div class="flex items-center gap-3 border-b border-forest-hover/60 pb-2">
+                  <span class="font-display text-2xl text-gold leading-none">{letter}</span>
+                  <span class="text-xs text-cream/45">{group.length}</span>
+                </div>
+
+                <div
+                  style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 24px;"
+                >
+                  {group.map((d: any) => (
+                    <a
+                      href={`/dizajneri/${d.slug}/`}
+                      data-designer-card
+                      data-name={d.name.toLowerCase()}
+                      data-letter={d.letter}
+                      data-glassworks={d.glassworks.join('|').toLowerCase()}
+                      class="group flex items-baseline justify-between gap-3 py-1.5 px-2 rounded-xl hover:bg-forest/70 transition"
+                    >
+                      <span class="min-w-0 truncate">
+                        <span class="text-sm font-medium text-cream group-hover:text-gold transition">
+                          {d.name}
+                        </span>
+                        {d.yearsLabel && (
+                          <span class="text-xs text-cream/45 ml-2">{d.yearsLabel}</span>
+                        )}
+                      </span>
+                      <span class="text-xs text-gold/75 group-hover:text-gold shrink-0">
+                        &rarr;
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    )}
+
+    <p id="noDesignersMsg" class="hidden text-center text-sm text-cream/60 py-10">
+      Žiadny dizajnér nezodpovedá zadanému filtru.
+    </p>
+  </section>
+
+  <script is:inline>
+    (() => {
+      const searchInput = document.getElementById('designerSearchInput');
+      const gwSelect = document.getElementById('designerGlassworkFilter');
+      const resetBtn = document.getElementById('resetDesignerFilters');
+      const letterBtns = Array.from(document.querySelectorAll('.letter-btn'));
+      const cards = Array.from(document.querySelectorAll('[data-designer-card]'));
+      const groups = Array.from(document.querySelectorAll('[data-register-group]'));
+      const registerSection = document.getElementById('registerSection');
+      const emptyMsg = document.getElementById('noDesignersMsg');
+
+      let activeLetter = '';
+
+      const applyFilters = () => {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        const gw = (gwSelect?.value || '').trim().toLowerCase();
+        const hasFilter = Boolean(q || gw || activeLetter);
+        let visible = 0;
+
+        for (const card of cards) {
+          const name = card.getAttribute('data-name') || '';
+          const letter = card.getAttribute('data-letter') || '';
+          const gws = card.getAttribute('data-glassworks') || '';
+
+          const matchQ = !q || name.includes(q) || gws.includes(q);
+          const matchGw = !gw || gws.split('|').includes(gw);
+          const matchLetter = !activeLetter || letter === activeLetter;
+
+          const show = matchQ && matchGw && matchLetter;
+          card.classList.toggle('hidden', !show);
+          if (show) visible++;
+        }
+
+        let visibleRegisterGroups = 0;
+        for (const grp of groups) {
+          const anyVisible = Boolean(grp.querySelector('[data-designer-card]:not(.hidden)'));
+          grp.classList.toggle('hidden', !anyVisible);
+          if (anyVisible) visibleRegisterGroups++;
+        }
+        registerSection?.classList.toggle('hidden', visibleRegisterGroups === 0);
+
+        emptyMsg?.classList.toggle('hidden', visible > 0);
+
+        resetBtn?.classList.toggle('text-gold', hasFilter);
+        resetBtn?.classList.toggle('border-gold/60', hasFilter);
+        resetBtn?.classList.toggle('text-cream/80', !hasFilter);
+        resetBtn?.classList.toggle('border-forest-hover', !hasFilter);
+
+        letterBtns.forEach((btn) => {
+          const btnLetter = btn.getAttribute('data-letter') || '';
+          const isActive = btnLetter === activeLetter;
+          btn.classList.toggle('bg-gold', isActive);
+          btn.classList.toggle('text-forest', isActive);
+          btn.classList.toggle('font-semibold', isActive);
+          btn.classList.toggle('bg-forest/90', !isActive);
+          btn.classList.toggle('text-cream/85', !isActive);
+          btn.classList.toggle('border', !isActive);
+          btn.classList.toggle('border-forest-hover', !isActive);
+          btn.classList.toggle('font-medium', !isActive);
+        });
+      };
+
+      searchInput?.addEventListener('input', applyFilters);
+      gwSelect?.addEventListener('change', applyFilters);
+
+      letterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeLetter = btn.getAttribute('data-letter') || '';
+          applyFilters();
+        });
+      });
+
+      resetBtn?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        if (gwSelect) gwSelect.value = '';
+        activeLetter = '';
+        applyFilters();
+      });
+    })();
+  </script>
+</Layout>

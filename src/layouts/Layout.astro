@@ -103,7 +103,7 @@ const {
           </svg>
         </div>
 
-        <!-- Navigácia + jazyky (bez tlačidla Katalóg) -->
+        <!-- Navigácia + jazyky -->
         <nav class="order-2 sm:order-3 flex items-center gap-2 sm:gap-2.5 shrink-0">
           <a
             href="/#katalog"
@@ -162,6 +162,13 @@ const {
             statUv: 'UV reaktívnych',
             featuredLabel: 'Ukážkový model z katalógu',
             patternPrefix: 'Vzor',
+            yearPrefix: 'Rok',
+            colorPrefix: 'Farba',
+            heightPrefix: 'Výška',
+            dimensionsPrefix: 'Rozmery',
+            seriesPrefix: 'Séria',
+            uvReactiveLabel: 'UV reaktívne sklo',
+            backToCatalog: '← Späť na katalóg',
             detailBtn: 'Detail >',
           },
           en: {
@@ -183,6 +190,13 @@ const {
             statUv: 'UV reactive',
             featuredLabel: 'Featured catalog model',
             patternPrefix: 'Pattern',
+            yearPrefix: 'Year',
+            colorPrefix: 'Color',
+            heightPrefix: 'Height',
+            dimensionsPrefix: 'Dimensions',
+            seriesPrefix: 'Series',
+            uvReactiveLabel: 'UV reactive glass',
+            backToCatalog: '← Back to catalog',
             detailBtn: 'Detail >',
           },
           cs: {
@@ -204,8 +218,95 @@ const {
             statUv: 'UV reaktivních',
             featuredLabel: 'Ukázkový model z katalogu',
             patternPrefix: 'Vzor',
+            yearPrefix: 'Rok',
+            colorPrefix: 'Barva',
+            heightPrefix: 'Výška',
+            dimensionsPrefix: 'Rozměry',
+            seriesPrefix: 'Série',
+            uvReactiveLabel: 'UV reaktivní sklo',
+            backToCatalog: '← Zpět na katalog',
             detailBtn: 'Detail >',
           },
+        };
+
+        const COLOR_DICT = {
+          cira: { sk: 'Číra', en: 'Clear', cs: 'Čirá' },
+          biela: { sk: 'Biela', en: 'White', cs: 'Bílá' },
+          cierna: { sk: 'Čierna', en: 'Black', cs: 'Černá' },
+          cervena: { sk: 'Červená', en: 'Red', cs: 'Červená' },
+          modra: { sk: 'Modrá', en: 'Blue', cs: 'Modrá' },
+          zelena: { sk: 'Zelená', en: 'Green', cs: 'Zelená' },
+          zlta: { sk: 'Žltá', en: 'Yellow', cs: 'Žlutá' },
+          oranzova: { sk: 'Oranžová', en: 'Orange', cs: 'Oranžová' },
+          fialova: { sk: 'Fialová', en: 'Purple', cs: 'Fialová' },
+          ruzova: { sk: 'Ružová', en: 'Pink', cs: 'Růžová' },
+          hneda: { sk: 'Hnedá', en: 'Brown', cs: 'Hnědá' },
+          seda: { sk: 'Šedá', en: 'Grey', cs: 'Šedá' },
+          siva: { sk: 'Sivá', en: 'Grey', cs: 'Šedá' },
+
+          akvamarin: { sk: 'Akvamarín', en: 'Aquamarine', cs: 'Akvamarín' },
+          akvamarinova: { sk: 'Akvamarínová', en: 'Aquamarine', cs: 'Akvamarínová' },
+          jantar: { sk: 'Jantár', en: 'Amber', cs: 'Jantar' },
+          jantarova: { sk: 'Jantárová', en: 'Amber', cs: 'Jantarová' },
+          rubin: { sk: 'Rubín', en: 'Ruby', cs: 'Rubín' },
+          rubinova: { sk: 'Rubínová', en: 'Ruby', cs: 'Rubínová' },
+          kobalt: { sk: 'Kobalt', en: 'Cobalt', cs: 'Kobalt' },
+          kobaltova: { sk: 'Kobaltová', en: 'Cobalt blue', cs: 'Kobaltová' },
+          smaragd: { sk: 'Smaragd', en: 'Emerald', cs: 'Smaragd' },
+          smaragdova: { sk: 'Smaragdová', en: 'Emerald green', cs: 'Smaragdová' },
+          ametyst: { sk: 'Ametyst', en: 'Amethyst', cs: 'Ametyst' },
+          ametystova: { sk: 'Ametystová', en: 'Amethyst', cs: 'Ametystová' },
+          dymova: { sk: 'Dymová', en: 'Smoke', cs: 'Kouřová' },
+          kourova: { sk: 'Dymová', en: 'Smoke', cs: 'Kouřová' },
+          uranova: { sk: 'Uránová', en: 'Uranium', cs: 'Uranová' },
+          malachit: { sk: 'Malachit', en: 'Malachite', cs: 'Malachit' },
+          malachitova: { sk: 'Malachitová', en: 'Malachite', cs: 'Malachitová' },
+          opalova: { sk: 'Opálová', en: 'Opal', cs: 'Opálová' },
+          nefrit: { sk: 'Nefrit', en: 'Jade', cs: 'Nefrit' },
+          alexandrit: { sk: 'Alexandrit', en: 'Alexandrite', cs: 'Alexandrit' },
+          rosalin: { sk: 'Rosalín', en: 'Rosaline', cs: 'Rosalín' },
+          rosalinova: { sk: 'Rosalínová', en: 'Rosaline', cs: 'Rosalínová' },
+          beryl: { sk: 'Beryl', en: 'Beryl', cs: 'Beryl' },
+          olivova: { sk: 'Olivová', en: 'Olive green', cs: 'Olivová' },
+          medova: { sk: 'Medová', en: 'Honey amber', cs: 'Medová' },
+          topasova: { sk: 'Topásová', en: 'Topaz', cs: 'Topasová' },
+          irisovana: { sk: 'Irisovaná', en: 'Iridescent', cs: 'Irisovaná' },
+          opalizujuca: { sk: 'Opalizujúca', en: 'Opalescent', cs: 'Opalizující' },
+          mlecna: { sk: 'Mliečna', en: 'Milk glass', cs: 'Mléčná' },
+          krystalova: { sk: 'Krištáľová', en: 'Crystal', cs: 'Křišťálová' },
+          kristalova: { sk: 'Krištáľová', en: 'Crystal', cs: 'Křišťálová' },
+          zlatista: { sk: 'Zlatistá', en: 'Golden', cs: 'Zlatavá' },
+          medena: { sk: 'Medená', en: 'Copper', cs: 'Měděná' },
+          tyrkysova: { sk: 'Tyrkysová', en: 'Turquoise', cs: 'Tyrkysová' },
+          svetlozelena: { sk: 'Svetlozelená', en: 'Light green', cs: 'Světle zelená' },
+          tmavozelena: { sk: 'Tmavozelená', en: 'Dark green', cs: 'Tmavě zelená' },
+          svetlomodra: { sk: 'Svetlomodrá', en: 'Light blue', cs: 'Světle modrá' },
+          tmavomodra: { sk: 'Tmavomodrá', en: 'Dark blue', cs: 'Tmavě modrá' },
+          limetkova: { sk: 'Limetková', en: 'Lime green', cs: 'Limetková' },
+        };
+
+        const normalizeColorKey = (str) =>
+          String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+        window.translateGlassColor = function (rawColor, lang) {
+          const original = String(rawColor || '').trim();
+          if (!original) return '';
+          const code = lang || document.documentElement.lang || 'sk';
+          if (code === 'sk') return original;
+
+          return original
+            .split(/(\s*[\/+,–-]\s*)/)
+            .map((part) => {
+              if (/^\s*[\/+,–-]\s*$/.test(part)) return part;
+              const key = normalizeColorKey(part);
+              if (COLOR_DICT[key]) return COLOR_DICT[key][code] || part;
+              return part;
+            })
+            .join('');
         };
 
         const langBtns = document.querySelectorAll('.lang-btn');
@@ -227,7 +328,7 @@ const {
             b.classList.toggle('text-cream/70', !active);
           });
 
-          // Texty
+          // Všeobecné texty
           document.querySelectorAll('[data-i18n]').forEach((el) => {
             const key = el.getAttribute('data-i18n');
             if (key && dict[key] !== undefined) el.textContent = dict[key];
@@ -243,6 +344,13 @@ const {
           document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             const key = el.getAttribute('data-i18n-placeholder');
             if (key && dict[key] !== undefined) el.setAttribute('placeholder', dict[key]);
+          });
+
+          // Odborné popisy z DB (s fallbackom na SK, ak EN/CS ešte nie je vyplnený)
+          document.querySelectorAll('.item-note').forEach((el) => {
+            const target = el.getAttribute(`data-note-${code}`) || '';
+            const fallback = el.getAttribute('data-note-sk') || el.getAttribute('data-note-en') || el.getAttribute('data-note-cs') || '';
+            el.textContent = target || fallback;
           });
 
           window.dispatchEvent(new CustomEvent('ga:langchange', { detail: { lang: code, dict } }));

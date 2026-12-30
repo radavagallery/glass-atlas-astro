@@ -1,0 +1,671 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { loadAllGlassData } from '../../lib/supabase';
+
+const slugify = (str: string) =>
+  String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const getLocalizedText = (val: any): string => {
+  if (!val) return '';
+  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'object') {
+    const candidate = val.sk || val.cs || val.cz || val.en || Object.values(val)[0];
+    return typeof candidate === 'string' ? candidate.trim() : '';
+  }
+  return String(val).trim();
+};
+
+const getModelCode = (it: any): string =>
+  getLocalizedText(it?.model_code || it?.code || it?.catalog_number || it?.number);
+
+const getItemSubtitle = (it: any): string =>
+  getLocalizedText(
+    it?.title ||
+      it?.name ||
+      it?.model_name ||
+      it?.shape_name ||
+      it?.title_sk ||
+      it?.title_cs ||
+      it?.title_en
+  );
+
+export async function getStaticPaths() {
+  const { designers = [] } = await loadAllGlassData();
+
+  const normalizeSlug = (str: string) =>
+    String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  const seenSlugs = new Set<string>();
+  const paths: { params: { slug: string } }[] = [];
+
+  for (const d of designers || []) {
+    const dId = String(d?.id || '').trim();
+    const dName = String(d?.name || d?.title || '').trim();
+    const dSlug = String(d?.slug || dId || normalizeSlug(dName)).trim();
+    if (!dSlug) continue;
+
+    const key = dSlug.toLowerCase();
+    if (seenSlugs.has(key)) continue;
+    seenSlugs.add(key);
+
+    paths.push({
+      params: { slug: dSlug },
+    });
+  }
+
+  return paths;
+}
+
+const { slug } = Astro.params;
+const targetSlug = String(slug || '').trim().toLowerCase();
+
+const { designers = [], glassworks = [], items = [], variants = [] } = await loadAllGlassData();
+
+const designer = (designers || []).find((d: any) => {
+  const dId = String(d?.id || '').trim().toLowerCase();
+  const dSlug = String(d?.slug || '').trim().toLowerCase();
+  const dNameSlug = slugify(String(d?.name || d?.title || ''));
+  return targetSlug && (dSlug === targetSlug || dId === targetSlug || dNameSlug === targetSlug);
+});
+
+if (!designer) {
+  Astro.response.status = 404;
+}
+
+const dId = String(designer?.id || '').trim();
+const dName = String(designer?.name || designer?.title || 'Neznámy autor').trim();
+const dSlug = String(designer?.slug || dId || slugify(dName)).trim();
+
+const lookupKeys = new Set(
+  [dId, dSlug, slugify(dName)]
+    .map((k) => String(k || '').trim().toLowerCase())
+    .filter(Boolean)
+);
+
+const glassworkById = new Map((glassworks || []).map((g: any) => [String(g.id), g]));
+
+const variantsByItemId = new Map<string, any[]>();
+for (const v of variants || []) {
+  if (!v?.item_id) continue;
+  const key = String(v.item_id);
+  const list = variantsByItemId.get(key) || [];
+  list.push(v);
+  variantsByItemId.set(key, list);
+}
+
+const seenItemIds = new Set<string>();
+const authorItems = (items || []).filter((it: any) => {
+  const keys = [it?.designer_id, it?.designer_slug, it?.author ? slugify(String(it.author)) : '']
+    .map((k) => String(k || '').trim().toLowerCase())
+    .filter(Boolean);
+
+  const matched = keys.some((k) => lookupKeys.has(k));
+  if (!matched) return false;
+
+  const uniqueKey = String(it?.id || `${it?.title}-${it?.model_code}`);
+  if (seenItemIds.has(uniqueKey)) return false;
+  seenItemIds.add(uniqueKey);
+  return true;
+});
+
+const enrichedItems = authorItems.map((it: any) => {
+  const gw = glassworkById.get(String(it?.glasswork_id || ''));
+  const gwName = String(gw?.name || it?.glassworks || '').trim();
+  const gwSlug = String(gw?.slug || (gwName ? slugify(gwName) : '')).trim();
+  const vars = variantsByItemId.get(String(it?.id)) || [];
+
+  const mainImg = String(
+    it?.thumbImage || it?.image || it?.image_url || it?.thumb_url || ''
+  ).trim();
+  const firstVarImg = String(
+    vars[0]?.thumb_url || vars[0]?.image_url || vars[0]?.photo_url || ''
+  ).trim();
+
+  const yr = String(it?.year_period || it?.year || '').trim();
+  const m = yr.match(/(19\d\d|20\d\d)/);
+  const decade = m ? Math.floor(Number(m[1]) / 10) * 10 : null;
+
+  const modelCode = getModelCode(it);
+  const subtitle = getItemSubtitle(it);
+
+  return {
+    ...it,
+    modelCode,
+    cardHeading: modelCode ? `Vzor ${modelCode}` : subtitle || 'Bez čísla',
+    cardSubtitle: modelCode ? subtitle : '',
+    gwName,
+    gwSlug,
+    variantCount: vars.length,
+    coverImg: mainImg || firstVarImg,
+    decade,
+  };
+});
+
+const totalVariants = enrichedItems.reduce((sum: number, it: any) => sum + it.variantCount, 0);
+
+const PAGE_SIZE = 12;
+const totalPages = Math.max(1, Math.ceil(enrichedItems.length / PAGE_SIZE));
+
+const uniqueGlassworks = Array.from(
+  new Map(
+    enrichedItems
+      .filter((it: any) => it.gwName)
+      .map((it: any) => [it.gwName.toLowerCase(), { name: it.gwName, slug: it.gwSlug }])
+  ).values()
+).sort((a, b) => a.name.localeCompare(b.name, 'sk'));
+
+const decades = Array.from(
+  new Set(enrichedItems.map((it: any) => it.decade).filter((n: any) => typeof n === 'number'))
+).sort((a: number, b: number) => a - b);
+
+const decadeRange =
+  decades.length === 0
+    ? ''
+    : decades.length === 1
+      ? `${decades[0]}s`
+      : `${decades[0]}s–${decades[decades.length - 1]}s`;
+
+const yearsLabel =
+  designer?.birth_year || designer?.death_year
+    ? `${designer?.birth_year || '?'}–${designer?.death_year || ''}`
+    : '';
+
+const originLabel = getLocalizedText(
+  designer?.country || designer?.origin || designer?.birthplace
+);
+
+const signaturesLabel = getLocalizedText(
+  designer?.marks || designer?.signatures || designer?.mark
+);
+
+const techniquesLabel = getLocalizedText(
+  designer?.techniques || designer?.specialty || designer?.style
+);
+
+const bioText = getLocalizedText(
+  designer?.bio || designer?.biography || designer?.description || designer?.notes
+);
+
+const bioParagraphs = bioText
+  ? bioText
+      .split(/\n{2,}|\r\n\r\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+  : [];
+
+const portraitUrl = String(
+  designer?.portrait_url || designer?.image_url || enrichedItems[0]?.coverImg || ''
+).trim();
+
+const formatPrevedenia = (count: number) => {
+  if (count === 1) return '1 prevedenie';
+  if (count >= 2 && count <= 4) return `${count} prevedenia`;
+  return `${count} prevedení`;
+};
+
+const activeGwNames = new Set(uniqueGlassworks.map((g) => g.name.toLowerCase()));
+const relatedDesigners = (designers || [])
+  .filter((d: any) => String(d?.id || '') !== dId && String(d?.slug || '') !== dSlug)
+  .map((d: any) => {
+    const otherId = String(d?.id || '').trim().toLowerCase();
+    const otherSlug = String(d?.slug || '').trim().toLowerCase();
+    const otherName = String(d?.name || d?.title || '').trim();
+    const otherNameSlug = slugify(otherName);
+
+    const otherItems = (items || []).filter((it: any) => {
+      const k = String(it?.designer_id || '').trim().toLowerCase();
+      const ks = String(it?.designer_slug || '').trim().toLowerCase();
+      const ka = it?.author ? slugify(String(it.author)) : '';
+      return (
+        (otherId && k === otherId) ||
+        (otherSlug && ks === otherSlug) ||
+        (otherNameSlug && ka === otherNameSlug)
+      );
+    });
+
+    const sharedGws = Array.from(
+      new Set(
+        otherItems
+          .map((it: any) => {
+            const gw = glassworkById.get(String(it?.glasswork_id || ''));
+            return String(gw?.name || it?.glassworks || '').trim();
+          })
+          .filter((name) => name && activeGwNames.has(name.toLowerCase()))
+      )
+    );
+
+    return {
+      name: otherName,
+      slug: String(d?.slug || d?.id || otherNameSlug).trim(),
+      sharedCount: sharedGws.length,
+      sharedGw: sharedGws[0] || '',
+      itemCount: otherItems.length,
+    };
+  })
+  .filter((d) => d.sharedCount > 0)
+  .sort((a, b) => b.sharedCount - a.sharedCount || b.itemCount - a.itemCount)
+  .slice(0, 5);
+---
+
+<Layout
+  title={designer ? `${dName} | Dizajnéri • Glass Atlas` : 'Dizajnér nenájdený | Glass Atlas'}
+  description={bioText || `Profil dizajnéra ${dName} a jeho katalogizované modely v Glass Atlas.`}
+>
+  {!designer ? (
+    <section class="fade-in py-16 text-center space-y-4">
+      <p class="text-gold text-xs uppercase tracking-widest font-semibold">404</p>
+      <h1 class="font-display text-4xl text-cream">Dizajnér sa nenašiel</h1>
+      <p class="text-sm text-cream/70">
+        Požadovaný profil autora neexistuje alebo bol presunutý.
+      </p>
+      <a
+        href="/dizajneri/"
+        class="inline-flex items-center gap-2 bg-gold text-forest font-semibold text-sm px-5 py-2.5 rounded-xl hover:bg-gold-hover transition"
+      >
+        &larr; Späť na zoznam dizajnérov
+      </a>
+    </section>
+  ) : (
+    <section class="fade-in space-y-9">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <a
+          href="/dizajneri/"
+          class="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-cream/70 hover:text-gold transition"
+        >
+          &larr; Späť na dizajnérov
+        </a>
+
+        <nav class="flex flex-wrap items-center gap-4 text-xs text-cream/60">
+          <a href="#biografia" class="hover:text-gold transition">Životopis</a>
+          <a href="#modely" class="hover:text-gold transition">Modely ({enrichedItems.length})</a>
+          {relatedDesigners.length > 0 && (
+            <a href="#suvisiaci" class="hover:text-gold transition">Súvisiaci autori</a>
+          )}
+        </nav>
+      </div>
+
+      <div class="border-b border-forest-light pb-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5 max-w-3xl">
+          {portraitUrl && (
+            <div
+              style="width: 104px; height: 104px; min-width: 104px; min-height: 104px; overflow: hidden; border-radius: 20px;"
+              class="bg-forest-light border border-gold/30 shrink-0 shadow-lg"
+            >
+              <img
+                src={portraitUrl}
+                alt={dName}
+                style="width: 100%; height: 100%; object-fit: cover; display: block;"
+              />
+            </div>
+          )}
+
+          <div class="space-y-2.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-gold text-xs uppercase tracking-widest font-semibold">
+                Profil autora
+              </p>
+              {yearsLabel && (
+                <span class="text-xs bg-forest-light text-cream/80 border border-forest-hover rounded-full px-2.5 py-0.5">
+                  {yearsLabel}
+                </span>
+              )}
+              {decadeRange && (
+                <span class="text-xs bg-gold/10 text-gold border border-gold/30 rounded-full px-2.5 py-0.5 font-medium">
+                  {decadeRange}
+                </span>
+              )}
+            </div>
+
+            <h1 class="font-display text-4xl sm:text-5xl text-cream tracking-tight">
+              {dName}
+            </h1>
+
+            {bioParagraphs[0] && (
+              <p class="text-sm text-cream/75 leading-relaxed line-clamp-3">
+                {bioParagraphs[0]}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 shrink-0">
+          <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
+            <p class="font-display text-2xl text-gold">{enrichedItems.length}</p>
+            <p class="text-[11px] text-cream/65">modelov</p>
+          </div>
+          <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
+            <p class="font-display text-2xl text-gold">{totalVariants}</p>
+            <p class="text-[11px] text-cream/65">farebných prevedení</p>
+          </div>
+          <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
+            <p class="font-display text-2xl text-gold">{uniqueGlassworks.length}</p>
+            <p class="text-[11px] text-cream/65">sklární</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        <div class="lg:col-span-2 space-y-9">
+          <section id="biografia" class="bg-forest-light/45 border border-forest-hover/80 rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-4 border-b border-forest-hover/60 pb-3">
+              <h2 class="font-display text-2xl text-cream tracking-tight">
+                Životopis a tvorba
+              </h2>
+              {originLabel && (
+                <span class="text-xs text-cream/60">{originLabel}</span>
+              )}
+            </div>
+
+            {bioParagraphs.length > 0 ? (
+              <div class="space-y-3 text-sm text-cream/80 leading-relaxed">
+                {bioParagraphs.map((para) => (
+                  <p>{para}</p>
+                ))}
+              </div>
+            ) : (
+              <p class="text-sm text-cream/60 leading-relaxed">
+                Detailný životopis pre autora <strong class="text-cream font-medium">{dName}</strong> zatiaľ nie je doplnený v databáze. Nižšie nájdeš prehľad evidovaných modelov, sklární a farebných prevedení v katalógu.
+              </p>
+            )}
+          </section>
+
+          <section id="modely" class="space-y-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-4">
+              <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight">
+                Katalogizované modely
+              </h2>
+              <span id="modelsRangeLabel" class="text-xs text-cream/55 font-medium">
+                {totalPages > 1
+                  ? `Zobrazujem 1–${Math.min(PAGE_SIZE, enrichedItems.length)} z ${enrichedItems.length} modelov`
+                  : `${enrichedItems.length} ${enrichedItems.length === 1 ? 'model' : enrichedItems.length >= 2 && enrichedItems.length <= 4 ? 'modely' : 'modelov'}`}
+              </span>
+            </div>
+
+            {enrichedItems.length === 0 ? (
+              <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-6 text-sm text-cream/70">
+                Tento autor je zatiaľ vedený iba v encyklopedickom registri bez nahratých modelov.
+              </div>
+            ) : (
+              <>
+                <div
+                  id="modelsGrid"
+                  data-page-size={PAGE_SIZE}
+                  data-total-items={enrichedItems.length}
+                  style="display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px;"
+                >
+                  {enrichedItems.map((it: any, idx: number) => {
+                    const itemSlug = String(it?.slug || it?.id || '').trim();
+                    const year = String(it?.year_period || it?.year || '').trim();
+                    const isHiddenInitially = idx >= PAGE_SIZE;
+
+                    return (
+                      <a
+                        href={itemSlug ? `/katalog/${itemSlug}/` : '#'}
+                        data-model-card
+                        data-index={idx}
+                        class={`group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-xl overflow-hidden transition flex flex-col shadow-md${isHiddenInitially ? ' hidden' : ''}`}
+                      >
+                        <div class="aspect-square bg-forest overflow-hidden border-b border-forest-hover/70">
+                          {it.coverImg ? (
+                            <img
+                              src={it.coverImg}
+                              alt={it.cardHeading}
+                              loading="lazy"
+                              style="width: 100%; height: 100%; object-fit: cover; display: block;"
+                              class="group-hover:scale-105 transition"
+                            />
+                          ) : (
+                            <div class="w-full h-full flex items-center justify-center text-[11px] text-cream/40">
+                              Bez foto
+                            </div>
+                          )}
+                        </div>
+
+                        <div class="p-2.5 flex-1 flex flex-col justify-between gap-2.5">
+                          <div class="space-y-0.5 min-w-0">
+                            <div class="flex items-start justify-between gap-1.5">
+                              <h3 class="font-display text-sm text-gold group-hover:text-gold-hover leading-snug truncate">
+                                {it.cardHeading}
+                              </h3>
+                              <span class="text-[11px] text-gold/70 group-hover:text-gold shrink-0">
+                                &rarr;
+                              </span>
+                            </div>
+                            {(it.cardSubtitle || year) && (
+                              <p class="text-[10px] text-cream/60 truncate">
+                                {it.cardSubtitle && <span>{it.cardSubtitle}</span>}
+                                {it.cardSubtitle && year && <span> • </span>}
+                                {year && <span>{year}</span>}
+                              </p>
+                            )}
+                          </div>
+
+                          <div class="flex items-center justify-between gap-1.5 text-[10px]">
+                            <span class="truncate bg-forest/90 text-cream/90 border border-gold/35 rounded-md px-1.5 py-0.5 font-medium">
+                              {it.gwName || 'Skláreň neuvedená'}
+                            </span>
+                            <span class="shrink-0 text-gold font-medium">
+                              {formatPrevedenia(it.variantCount)}
+                            </span>
+                          </div>
+                        </div>
+                      </a>
+                    );
+                  })}
+                </div>
+
+                {totalPages > 1 && (
+                  <div
+                    id="modelsPagination"
+                    class="flex flex-wrap items-center justify-center gap-2 pt-4"
+                    aria-label="Stránkovanie modelov"
+                  >
+                    <button
+                      type="button"
+                      data-page-prev
+                      class="appearance-none h-9 px-3.5 rounded-xl text-xs font-medium bg-forest-light/70 border border-forest-hover text-cream/85 hover:border-gold/60 hover:text-gold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                    >
+                      &larr; Predchádzajúca
+                    </button>
+
+                    <div class="flex flex-wrap items-center gap-1.5" data-page-numbers>
+                      {Array.from({ length: totalPages }, (_, p) => {
+                        const pageNum = p + 1;
+                        const isActive = pageNum === 1;
+                        return (
+                          <button
+                            type="button"
+                            data-page-btn={pageNum}
+                            class={`appearance-none h-9 min-w-[2.25rem] px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                              isActive
+                                ? 'bg-gold text-forest border border-gold'
+                                : 'bg-forest-light/70 text-cream/85 border border-forest-hover hover:border-gold/60 hover:text-gold'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      data-page-next
+                      class="appearance-none h-9 px-3.5 rounded-xl text-xs font-medium bg-forest-light/70 border border-forest-hover text-cream/85 hover:border-gold/60 hover:text-gold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                    >
+                      Ďalšia &rarr;
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+
+        <aside class="space-y-6 lg:sticky lg:top-6">
+          <div class="bg-forest-light/55 border border-forest-hover rounded-3xl p-5 space-y-4">
+            <h2 class="font-display text-xl text-cream border-b border-forest-hover/70 pb-2.5">
+              Kartotéka autora
+            </h2>
+
+            <dl class="space-y-3 text-sm">
+              {yearsLabel && (
+                <div class="flex items-baseline justify-between gap-3">
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Obdobie</dt>
+                  <dd class="text-cream font-medium text-right">{yearsLabel}</dd>
+                </div>
+              )}
+
+              {originLabel && (
+                <div class="flex items-baseline justify-between gap-3">
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Pôvod</dt>
+                  <dd class="text-cream font-medium text-right">{originLabel}</dd>
+                </div>
+              )}
+
+              {decadeRange && (
+                <div class="flex items-baseline justify-between gap-3">
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Dekády</dt>
+                  <dd class="text-gold font-medium text-right">{decadeRange}</dd>
+                </div>
+              )}
+
+              {techniquesLabel && (
+                <div class="space-y-1">
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Technika / štýl</dt>
+                  <dd class="text-cream/85 text-xs leading-relaxed">{techniquesLabel}</dd>
+                </div>
+              )}
+
+              {signaturesLabel && (
+                <div class="space-y-1">
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Značky / signatúry</dt>
+                  <dd class="text-cream/85 text-xs leading-relaxed">{signaturesLabel}</dd>
+                </div>
+              )}
+            </dl>
+
+            {uniqueGlassworks.length > 0 && (
+              <div class="pt-3 border-t border-forest-hover/70 space-y-2">
+                <p class="text-xs uppercase tracking-wider text-cream/55">Sklárne</p>
+                <div class="flex flex-wrap gap-1.5">
+                  {uniqueGlassworks.map((gw) => (
+                    <a
+                      href={gw.slug ? `/sklarne/${gw.slug}/` : '/dizajneri/'}
+                      class="text-xs bg-forest hover:bg-forest-hover text-cream/90 hover:text-gold border border-forest-hover rounded-full px-3 py-1 transition"
+                    >
+                      {gw.name}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {relatedDesigners.length > 0 && (
+            <div id="suvisiaci" class="bg-forest-light/45 border border-forest-hover/80 rounded-3xl p-5 space-y-3">
+              <h2 class="font-display text-xl text-cream border-b border-forest-hover/70 pb-2.5">
+                Súvisiaci autori
+              </h2>
+              <div class="space-y-2">
+                {relatedDesigners.map((rel) => (
+                  <a
+                    href={`/dizajneri/${rel.slug}/`}
+                    class="group flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-forest/70 transition"
+                  >
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium text-cream group-hover:text-gold truncate transition">
+                        {rel.name}
+                      </p>
+                      {rel.sharedGw && (
+                        <p class="text-[11px] text-cream/55 truncate">
+                          Spoločná skláreň: {rel.sharedGw}
+                        </p>
+                      )}
+                    </div>
+                    <span class="text-xs text-gold/75 group-hover:text-gold shrink-0">&rarr;</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </section>
+  )}
+
+  <script is:inline>
+    (() => {
+      const grid = document.getElementById('modelsGrid');
+      const pagination = document.getElementById('modelsPagination');
+      if (!grid || !pagination) return;
+
+      const pageSize = Number(grid.getAttribute('data-page-size')) || 12;
+      const cards = Array.from(grid.querySelectorAll('[data-model-card]'));
+      const totalItems = cards.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+      if (totalPages <= 1) return;
+
+      const rangeLabel = document.getElementById('modelsRangeLabel');
+      const prevBtn = pagination.querySelector('[data-page-prev]');
+      const nextBtn = pagination.querySelector('[data-page-next]');
+      const pageBtns = Array.from(pagination.querySelectorAll('[data-page-btn]'));
+      const modelsSection = document.getElementById('modely');
+
+      let currentPage = 1;
+
+      const renderPage = (page, shouldScroll = false) => {
+        currentPage = Math.max(1, Math.min(totalPages, page));
+        const start = (currentPage - 1) * pageSize;
+        const end = Math.min(start + pageSize, totalItems);
+
+        cards.forEach((card, idx) => {
+          const visible = idx >= start && idx < end;
+          card.classList.toggle('hidden', !visible);
+        });
+
+        if (rangeLabel) {
+          rangeLabel.textContent = `Zobrazujem ${start + 1}–${end} z ${totalItems} modelov`;
+        }
+
+        if (prevBtn) prevBtn.disabled = currentPage === 1;
+        if (nextBtn) nextBtn.disabled = currentPage === totalPages;
+
+        pageBtns.forEach((btn) => {
+          const btnPage = Number(btn.getAttribute('data-page-btn'));
+          const active = btnPage === currentPage;
+          btn.classList.toggle('bg-gold', active);
+          btn.classList.toggle('text-forest', active);
+          btn.classList.toggle('border-gold', active);
+          btn.classList.toggle('bg-forest-light/70', !active);
+          btn.classList.toggle('text-cream/85', !active);
+          btn.classList.toggle('border-forest-hover', !active);
+        });
+
+        if (shouldScroll && modelsSection) {
+          modelsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+
+      prevBtn?.addEventListener('click', () => renderPage(currentPage - 1, true));
+      nextBtn?.addEventListener('click', () => renderPage(currentPage + 1, true));
+      pageBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          renderPage(Number(btn.getAttribute('data-page-btn')), true);
+        });
+      });
+
+      renderPage(1, false);
+    })();
+  </script>
+</Layout>

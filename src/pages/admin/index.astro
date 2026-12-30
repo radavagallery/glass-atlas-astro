@@ -140,7 +140,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         </div>
       </div>
 
-      <!-- Kód vzoru, ID, Rok, Kategória -->
+      <!-- Kód vzoru, ID, Rok, Kategória, Skupina/Séria -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="model_code" class="block text-xs font-semibold text-gold mb-1.5">
@@ -191,6 +191,20 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
           />
         </div>
+
+        <div class="sm:col-span-2">
+          <label for="series_key" class="block text-xs font-semibold text-gold mb-1.5">
+            Skupina / séria (prepojenie viacerých modelov v detaile)
+          </label>
+          <input
+            id="series_key"
+            type="text"
+            list="seriesSuggestions"
+            placeholder="napr. vizner-8611-whirlpool"
+            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+          />
+          <datalist id="seriesSuggestions"></datalist>
+        </div>
       </div>
 
       <!-- Varianta: Farba, Výška, Rozmery -->
@@ -233,8 +247,43 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         </div>
       </div>
 
-      <!-- Obrázky pre aktuálny variant (priamy upload do R2 + URL) -->
+      <!-- Obrázky pre aktuálny variant (priamy upload do R2 + živý náhľad + URL) -->
       <div class="space-y-4 border-t border-forest-hover pt-5">
+        <!-- Živý náhľad upravovaného variantu (Thumb + UV) -->
+        <div class="flex flex-wrap items-center gap-5 bg-forest/35 border border-forest-hover rounded-2xl p-3">
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-16 rounded-xl bg-forest border border-forest-hover overflow-hidden flex items-center justify-center shrink-0">
+              <img
+                id="preview_main_img"
+                src=""
+                alt="Náhľad hlavnej fotky"
+                class="hidden w-full h-full object-cover"
+              />
+              <span id="preview_main_empty" class="text-[10px] text-cream/40 text-center px-1">Bez fotky</span>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-gold">Hlavná / thumb</p>
+              <p id="preview_main_label" class="text-[11px] text-cream/55">Zobrazí sa tu hneď po výbere</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="w-16 h-16 rounded-xl bg-forest border border-uv/35 overflow-hidden flex items-center justify-center shrink-0">
+              <img
+                id="preview_uv_img"
+                src=""
+                alt="Náhľad UV fotky"
+                class="hidden w-full h-full object-cover"
+              />
+              <span id="preview_uv_empty" class="text-[10px] text-cream/40 text-center px-1">Bez UV</span>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-uv">UV náhľad</p>
+              <p id="preview_uv_label" class="text-[11px] text-cream/55">Ak má variant UV fotku</p>
+            </div>
+          </div>
+        </div>
+
         <div class="bg-forest/40 border border-gold/30 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="main_photo_file" class="text-xs font-semibold text-gold">
@@ -361,17 +410,43 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         </div>
       </div>
 
-      <!-- Poznámka SK -->
-      <div class="border-t border-forest-hover pt-5">
-        <label for="note_sk" class="block text-xs font-semibold text-cream/80 mb-1.5">
-          Poznámka (SK)
-        </label>
-        <textarea
-          id="note_sk"
-          rows="2"
-          placeholder="Krátky popis, signatúra, zaujímavosť..."
-          class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-        ></textarea>
+      <!-- Poznámky / odborné popisy SK / EN / CS -->
+      <div class="border-t border-forest-hover pt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label for="note_sk" class="block text-xs font-semibold text-gold mb-1.5">
+            Poznámka / popis (SK)
+          </label>
+          <textarea
+            id="note_sk"
+            rows="3"
+            placeholder="Odborný popis po slovensky..."
+            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="note_en" class="block text-xs font-semibold text-cream/80 mb-1.5">
+            Note / description (EN)
+          </label>
+          <textarea
+            id="note_en"
+            rows="3"
+            placeholder="Technical description in English..."
+            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="note_cs" class="block text-xs font-semibold text-cream/80 mb-1.5">
+            Poznámka / popis (CS)
+          </label>
+          <textarea
+            id="note_cs"
+            rows="3"
+            placeholder="Odborný popis česky..."
+            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+          ></textarea>
+        </div>
       </div>
 
       <!-- Status správa -->
@@ -396,7 +471,31 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       </div>
     </form>
 
-    <!-- STRÁNKOVANÝ ZOZNAM MODELOV -->
+    <!-- História nepublikovaných úprav (localStorage) -->
+    <div class="bg-forest-light/85 border border-gold/35 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-forest-hover pb-3">
+        <div>
+          <h2 class="font-display text-xl text-cream tracking-wide">
+            Posledné úpravy <span id="changelogCount" class="text-gold text-sm font-sans font-semibold">(0)</span>
+          </h2>
+          <p class="text-xs text-cream/55">
+            Uložené lokálne v prehliadači – zmaž si ich po redeployi webu.
+          </p>
+        </div>
+        <button
+          id="clearChangelogBtn"
+          type="button"
+          class="bg-forest hover:bg-forest-hover text-cream/80 border border-forest-hover text-xs font-semibold px-3.5 py-1.5 rounded-full transition cursor-pointer"
+        >
+          Vymazať záznam
+        </button>
+      </div>
+      <ul id="adminChangelogList" class="space-y-1.5 text-xs text-cream/80 max-h-56 overflow-y-auto pr-1">
+        <li class="text-cream/45">Zatiaľ žiadne zaznamenané úpravy.</li>
+      </ul>
+    </div>
+
+    <!-- STRÁNKOVANÝ ZOZNAM MODELOV + HROMADNÁ ÚPRAVA SKUPÍN -->
     <div class="bg-forest-light/85 border border-forest-hover rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-forest-hover pb-4">
         <h2 class="font-display text-2xl text-cream tracking-wide whitespace-nowrap">
@@ -405,9 +504,42 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         <input
           id="adminFilterInput"
           type="search"
-          placeholder="Hľadať v databáze (meno, vzor, ID)..."
+          placeholder="Hľadať v databáze (meno, vzor, ID, séria)..."
           class="bg-forest border border-forest-hover focus:border-gold rounded-full px-4 py-2 text-xs sm:text-sm text-cream placeholder:text-cream/40 focus:outline-none w-full sm:w-80"
         />
+      </div>
+
+      <!-- Hromadná úprava skupiny (série) -->
+      <div class="bg-forest/45 border border-gold/35 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-semibold text-gold uppercase tracking-wider">
+            Hromadná úprava skupiny (série)
+          </p>
+          <span id="groupSelectionInfo" class="text-xs text-cream/70">Vybrané: 0 modelov</span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            id="bulk_series_input"
+            type="text"
+            list="seriesSuggestions"
+            placeholder="Názov skupiny (napr. vizner-8611-whirlpool)"
+            class="flex-1 bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+          />
+          <button
+            id="applyBulkSeriesBtn"
+            type="button"
+            class="bg-gold hover:bg-gold-hover text-forest font-semibold text-xs sm:text-sm px-5 py-2 rounded-xl transition cursor-pointer shrink-0"
+          >
+            Priradiť vybraným
+          </button>
+          <button
+            id="clearBulkSeriesBtn"
+            type="button"
+            class="bg-forest hover:bg-forest-hover text-cream/85 border border-forest-hover text-xs sm:text-sm px-4 py-2 rounded-xl transition cursor-pointer shrink-0"
+          >
+            Odobrať zo skupiny
+          </button>
+        </div>
       </div>
 
       <div id="deleteStatus" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
@@ -446,7 +578,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     </div>
   </section>
 
-  <!-- Modulový skript pre R2 upload (hlavná fotka + UV fotka pre model alebo variant) -->
+  <!-- Modulový skript pre R2 upload (hlavná fotka + UV fotka + okamžitý lokálny náhľad) -->
   <script>
     import { uploadItemPhotos, uploadUvPhotoToR2 } from '../../lib/admin-upload';
 
@@ -469,6 +601,32 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     const uvImageUrlInput = document.getElementById('uv_image_url') as HTMLInputElement | null;
     const uvReactiveCheckbox = document.getElementById('uv_reactive') as HTMLInputElement | null;
 
+    const previewMainImg = document.getElementById('preview_main_img') as HTMLImageElement | null;
+    const previewMainEmpty = document.getElementById('preview_main_empty');
+    const previewMainLabel = document.getElementById('preview_main_label');
+    const previewUvImg = document.getElementById('preview_uv_img') as HTMLImageElement | null;
+    const previewUvEmpty = document.getElementById('preview_uv_empty');
+
+    const showLocalPreview = (
+      imgEl: HTMLImageElement | null,
+      emptyEl: Element | null,
+      src: string,
+      labelEl?: Element | null,
+      labelText?: string
+    ) => {
+      if (!imgEl || !emptyEl) return;
+      if (src) {
+        imgEl.src = src;
+        imgEl.classList.remove('hidden');
+        emptyEl.classList.add('hidden');
+      } else {
+        imgEl.removeAttribute('src');
+        imgEl.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+      }
+      if (labelEl && labelText) labelEl.textContent = labelText;
+    };
+
     if (tokenInput) {
       const saved = sessionStorage.getItem(TOKEN_STORAGE_KEY);
       if (saved) tokenInput.value = saved;
@@ -485,6 +643,24 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       if (mode === 'new_item' && !color) return '';
       return color || 'default';
     }
+
+    fileInput?.addEventListener('change', () => {
+      const f = fileInput.files?.[0];
+      if (!f) return;
+      showLocalPreview(
+        previewMainImg,
+        previewMainEmpty,
+        URL.createObjectURL(f),
+        previewMainLabel,
+        `Vybraný súbor: ${f.name}`
+      );
+    });
+
+    uvFileInput?.addEventListener('change', () => {
+      const f = uvFileInput.files?.[0];
+      if (!f) return;
+      showLocalPreview(previewUvImg, previewUvEmpty, URL.createObjectURL(f));
+    });
 
     uploadBtn?.addEventListener('click', async () => {
       const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
@@ -508,6 +684,13 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         const { imageUrl, thumbUrl } = await uploadItemPhotos(file, token, slug, variantSlug);
         if (imageUrlInput) imageUrlInput.value = imageUrl;
         if (thumbUrlInput) thumbUrlInput.value = thumbUrl;
+        showLocalPreview(
+          previewMainImg,
+          previewMainEmpty,
+          thumbUrl || imageUrl,
+          previewMainLabel,
+          'Nahrané v R2'
+        );
         if (uploadStatusText) {
           uploadStatusText.textContent = slug
             ? `Nahrané do items/${slug}${variantSlug ? `/variants/${variantSlug}` : ''}/.`
@@ -542,6 +725,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         const { url } = await uploadUvPhotoToR2(rawFile, token, slug, variantSlug);
         if (uvImageUrlInput) uvImageUrlInput.value = url;
         if (uvReactiveCheckbox) uvReactiveCheckbox.checked = true;
+        showLocalPreview(previewUvImg, previewUvEmpty, url);
         if (uvUploadStatusText) {
           uvUploadStatusText.textContent = slug
             ? `UV (.webp) nahrané do items/${slug}${variantSlug ? `/variants/${variantSlug}` : ''}/uv/.`
@@ -557,6 +741,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     clearUvBtn?.addEventListener('click', () => {
       if (uvFileInput) uvFileInput.value = '';
       if (uvImageUrlInput) uvImageUrlInput.value = '';
+      showLocalPreview(previewUvImg, previewUvEmpty, '');
       if (uvUploadStatusText) uvUploadStatusText.textContent = 'UV fotka vymazaná.';
     });
   </script>
@@ -566,6 +751,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
       const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
       const PAGE_SIZE = 24;
+      const CHANGELOG_KEY = 'ga_admin_changelog';
 
       const baseHeaders = {
         apikey: SUPABASE_KEY,
@@ -588,6 +774,10 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       const cancelEditBtn = document.getElementById('cancelEditBtn');
       const deleteVariantBtn = document.getElementById('deleteVariantBtn');
 
+      const changelogListEl = document.getElementById('adminChangelogList');
+      const changelogCountEl = document.getElementById('changelogCount');
+      const clearChangelogBtn = document.getElementById('clearChangelogBtn');
+
       const saveModeSel = document.getElementById('save_mode');
       const parentItemSel = document.getElementById('parent_item_select');
       const variantSel = document.getElementById('variant_select');
@@ -598,6 +788,13 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       const newGlassworkInput = document.getElementById('new_glasswork_name');
       const modelInput = document.getElementById('model_code');
       const idInput = document.getElementById('item_id');
+      const seriesKeyInput = document.getElementById('series_key');
+      const seriesSuggestionsEl = document.getElementById('seriesSuggestions');
+
+      const bulkSeriesInput = document.getElementById('bulk_series_input');
+      const applyBulkSeriesBtn = document.getElementById('applyBulkSeriesBtn');
+      const clearBulkSeriesBtn = document.getElementById('clearBulkSeriesBtn');
+      const groupSelectionInfo = document.getElementById('groupSelectionInfo');
 
       const itemsListEl = document.getElementById('adminItemsList');
       const filterInput = document.getElementById('adminFilterInput');
@@ -614,6 +811,112 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       let loadedItemsById = {};
       let loadedVariantsByItem = {};
       let activeEditingVariantId = null;
+      const selectedGroupItemIds = new Set();
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function readChangelog() {
+        try {
+          const raw = localStorage.getItem(CHANGELOG_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function renderChangelog() {
+        if (!changelogListEl || !changelogCountEl) return;
+        const entries = readChangelog();
+        changelogCountEl.textContent = `(${entries.length})`;
+
+        if (!entries.length) {
+          changelogListEl.innerHTML = '<li class="text-cream/45">Zatiaľ žiadne zaznamenané úpravy.</li>';
+          return;
+        }
+
+        changelogListEl.innerHTML = entries
+          .map(
+            (e) => `
+            <li class="flex flex-wrap items-center justify-between gap-2 bg-forest/45 border border-forest-hover/60 rounded-xl px-3 py-2">
+              <span class="min-w-0">
+                <span class="text-gold font-semibold">[${escapeHtml(e.action)}]</span>
+                <span class="text-cream/90 ml-1">${escapeHtml(e.label)}</span>
+              </span>
+              <span class="text-[10px] text-cream/45 shrink-0">${escapeHtml(e.time)}</span>
+            </li>`
+          )
+          .join('');
+      }
+
+      function logChange(action, label) {
+        const entries = readChangelog();
+        const now = new Date();
+        const time = now.toLocaleString('sk-SK', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        entries.unshift({ action, label, time });
+        try {
+          localStorage.setItem(CHANGELOG_KEY, JSON.stringify(entries.slice(0, 100)));
+        } catch {
+          // ignore quota errors
+        }
+        renderChangelog();
+      }
+
+      clearChangelogBtn?.addEventListener('click', () => {
+        if (!confirm('Vymazať zoznam posledných úprav?')) return;
+        localStorage.removeItem(CHANGELOG_KEY);
+        renderChangelog();
+      });
+
+      function updatePreviews(mainSrc, uvSrc, mainLabel = '') {
+        const mainImg = document.getElementById('preview_main_img');
+        const mainEmpty = document.getElementById('preview_main_empty');
+        const mainLbl = document.getElementById('preview_main_label');
+
+        const uvImg = document.getElementById('preview_uv_img');
+        const uvEmpty = document.getElementById('preview_uv_empty');
+
+        const cleanMain = String(mainSrc || '').trim();
+        const cleanUv = String(uvSrc || '').trim();
+
+        if (mainImg && mainEmpty) {
+          if (cleanMain) {
+            mainImg.src = cleanMain;
+            mainImg.classList.remove('hidden');
+            mainEmpty.classList.add('hidden');
+          } else {
+            mainImg.removeAttribute('src');
+            mainImg.classList.add('hidden');
+            mainEmpty.classList.remove('hidden');
+          }
+        }
+        if (mainLbl) {
+          mainLbl.textContent = mainLabel || (cleanMain ? 'Aktuálny náhľad' : 'Zobrazí sa tu hneď po výbere');
+        }
+
+        if (uvImg && uvEmpty) {
+          if (cleanUv) {
+            uvImg.src = cleanUv;
+            uvImg.classList.remove('hidden');
+            uvEmpty.classList.add('hidden');
+          } else {
+            uvImg.removeAttribute('src');
+            uvImg.classList.add('hidden');
+            uvEmpty.classList.remove('hidden');
+          }
+        }
+      }
 
       function slugify(str) {
         return (str || '')
@@ -633,17 +936,31 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         return `${base}-${suffix}`;
       }
 
-      function escapeHtml(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
       function getThumbSrc(variant) {
         return variant?.thumb_url || variant?.image_url || '';
+      }
+
+      function getItemSeries(item) {
+        return String(item?.series || item?.series_id || '').trim();
+      }
+
+      function updateGroupSelectionInfo() {
+        if (groupSelectionInfo) {
+          groupSelectionInfo.textContent = `Vybrané: ${selectedGroupItemIds.size} modelov`;
+        }
+      }
+
+      function refreshSeriesSuggestions(itemsRaw) {
+        if (!seriesSuggestionsEl) return;
+        const values = new Set();
+        for (const item of itemsRaw || []) {
+          const s = getItemSeries(item);
+          if (s) values.add(s);
+        }
+        const sorted = Array.from(values).sort((a, b) => a.localeCompare(b, 'sk'));
+        seriesSuggestionsEl.innerHTML = sorted
+          .map((s) => `<option value="${escapeHtml(s)}"></option>`)
+          .join('');
       }
 
       function updateAutoSlug() {
@@ -678,6 +995,9 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         document.getElementById('uv_image_url').value = '';
         document.getElementById('uv_reactive').checked = false;
         document.getElementById('uv_note').value = '';
+        document.getElementById('note_sk').value = '';
+        document.getElementById('note_en').value = '';
+        document.getElementById('note_cs').value = '';
         const mainFile = document.getElementById('main_photo_file');
         const uvFile = document.getElementById('uv_photo_file');
         const uvStatus = document.getElementById('uvUploadStatusText');
@@ -687,6 +1007,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         if (uvStatus) uvStatus.textContent = '';
         if (mainStatus) mainStatus.textContent = '';
         deleteVariantBtn.classList.add('hidden');
+        updatePreviews('', '', 'Zobrazí sa tu hneď po výbere');
       }
 
       function populateVariantDropdown(itemId, preselectVariantId = '') {
@@ -729,8 +1050,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
         document.getElementById('year_period').value = item.year_period || '';
         document.getElementById('category').value = item.category || '';
-        const noteSk = typeof item.note === 'object' ? item.note?.sk || '' : item.note || '';
-        document.getElementById('note_sk').value = noteSk;
+        if (seriesKeyInput) seriesKeyInput.value = getItemSeries(item);
 
         if (saveModeSel.value === 'add_variant') {
           clearVariantFields();
@@ -738,6 +1058,13 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           cancelEditBtn.classList.remove('hidden');
           return;
         }
+
+        const itemNoteSk = typeof item.note === 'object' ? item.note?.sk || '' : item.note || '';
+        const itemNoteEn = typeof item.note === 'object' ? item.note?.en || '' : '';
+        const itemNoteCs = typeof item.note === 'object' ? item.note?.cs || '' : '';
+        document.getElementById('note_sk').value = chosenVariant.note_sk || itemNoteSk;
+        document.getElementById('note_en').value = chosenVariant.note_en || itemNoteEn;
+        document.getElementById('note_cs').value = chosenVariant.note_cs || itemNoteCs;
 
         activeEditingVariantId = chosenVariant.id ?? null;
         document.getElementById('color').value = chosenVariant.color || '';
@@ -749,6 +1076,12 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         document.getElementById('uv_image_url').value = chosenVariant.uv_image_url || '';
         document.getElementById('uv_reactive').checked = Boolean(chosenVariant.uv_reactive);
         document.getElementById('uv_note').value = chosenVariant.uv_note || '';
+
+        updatePreviews(
+          chosenVariant.thumb_url || chosenVariant.image_url || '',
+          chosenVariant.uv_image_url || '',
+          chosenVariant.color ? `Variant: ${chosenVariant.color}` : 'Aktuálny náhľad'
+        );
 
         if (activeEditingVariantId) {
           deleteVariantBtn.classList.remove('hidden');
@@ -766,6 +1099,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         form.reset();
         idInput.disabled = false;
         idInput.value = '';
+        if (seriesKeyInput) seriesKeyInput.value = '';
         newDesignerInput.classList.add('hidden');
         newGlassworkInput.classList.add('hidden');
         newDesignerInput.required = false;
@@ -774,6 +1108,63 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         submitBtn.textContent = 'Uložiť do databázy';
         cancelEditBtn.classList.add('hidden');
       }
+
+      ['thumb_url', 'image_url', 'uv_image_url'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('input', () => {
+          updatePreviews(
+            document.getElementById('thumb_url').value || document.getElementById('image_url').value,
+            document.getElementById('uv_image_url').value
+          );
+        });
+      });
+
+      async function applySeriesToSelected(nextSeriesValue) {
+        const ids = Array.from(selectedGroupItemIds);
+        if (!ids.length) {
+          showStatus(deleteStatusEl, 'Najprv zaškrtni aspoň jeden model v zozname.', true);
+          return;
+        }
+
+        const normalized = nextSeriesValue ? nextSeriesValue.trim() : null;
+        applyBulkSeriesBtn.disabled = true;
+        clearBulkSeriesBtn.disabled = true;
+
+        try {
+          for (const id of ids) {
+            const res = await fetch(`${SUPABASE_URL}/items?id=eq.${encodeURIComponent(id)}`, {
+              method: 'PATCH',
+              headers: writeHeaders,
+              body: JSON.stringify({ series: normalized }),
+            });
+            if (!res.ok) throw new Error(`items (${id}) ${res.status}: ${await res.text()}`);
+          }
+
+          showStatus(
+            deleteStatusEl,
+            normalized
+              ? `Skupina "${normalized}" bola nastavená pre ${ids.length} modelov.`
+              : `Skupina bola odobratá z ${ids.length} modelov.`
+          );
+          logChange('Skupina', `${normalized || 'odstránená'} (${ids.length} ks)`);
+          selectedGroupItemIds.clear();
+          updateGroupSelectionInfo();
+          await fetchPage(currentPage, currentQuery);
+        } catch (err) {
+          showStatus(deleteStatusEl, `Chyba pri úprave skupiny: ${err.message}`, true);
+        } finally {
+          applyBulkSeriesBtn.disabled = false;
+          clearBulkSeriesBtn.disabled = false;
+        }
+      }
+
+      applyBulkSeriesBtn?.addEventListener('click', () => {
+        applySeriesToSelected(bulkSeriesInput?.value || '');
+      });
+
+      clearBulkSeriesBtn?.addEventListener('click', () => {
+        if (bulkSeriesInput) bulkSeriesInput.value = '';
+        applySeriesToSelected('');
+      });
 
       cancelEditBtn.addEventListener('click', () => {
         resetFormMode();
@@ -831,6 +1222,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           );
           if (!res.ok) throw new Error(`item_variants (${res.status}): ${await res.text()}`);
           showStatus(statusEl, 'Farebná verzia bola zmazaná.');
+          logChange('Zmazaná farba', `${parentItemSel.value} (${activeEditingVariantId})`);
           const currentItemId = parentItemSel.value;
           await fetchPage(currentPage, currentQuery);
           if (currentItemId && loadedItemsById[currentItemId]) {
@@ -872,7 +1264,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         let url = `${SUPABASE_URL}/items?select=*&order=id.asc&limit=${PAGE_SIZE}&offset=${offset}`;
         if (query) {
           const safeQ = encodeURIComponent(query);
-          url += `&or=(title.ilike.*${safeQ}*,model_code.ilike.*${safeQ}*,id.ilike.*${safeQ}*)`;
+          url += `&or=(title.ilike.*${safeQ}*,model_code.ilike.*${safeQ}*,id.ilike.*${safeQ}*,series.ilike.*${safeQ}*)`;
         }
 
         try {
@@ -894,6 +1286,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           const itemsRaw = await itemsRes.json();
           loadedItemsById = Object.fromEntries(itemsRaw.map((i) => [i.id, i]));
           loadedVariantsByItem = {};
+          refreshSeriesSuggestions(itemsRaw);
 
           if (itemsRaw.length > 0) {
             const ids = itemsRaw.map((i) => i.id).join(',');
@@ -923,6 +1316,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
           renderItems(itemsRaw, loadedVariantsByItem);
           updatePagination();
+          updateGroupSelectionInfo();
         } catch (err) {
           itemsListEl.innerHTML = `<p class="text-sm text-red-300 py-6" style="grid-column: 1 / -1;">Chyba pri načítaní: ${escapeHtml(err.message)}</p>`;
         }
@@ -941,7 +1335,9 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           const author = designerNameById[item.designer_id] || item.title || 'Neznámy autor';
           const glasswork = glassworkNameById[item.glasswork_id] || '—';
           const code = item.model_code || '—';
+          const seriesName = getItemSeries(item);
           const thumbSrc = getThumbSrc(firstVariant);
+          const isChecked = selectedGroupItemIds.has(item.id);
 
           const card = document.createElement('div');
           card.style.cssText = 'content-visibility: auto; contain-intrinsic-size: 0 92px;';
@@ -950,6 +1346,10 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           const thumbHtml = thumbSrc
             ? `<img src="${escapeHtml(thumbSrc)}" alt="" loading="lazy" decoding="async" fetchpriority="low" style="width: 48px; height: 48px; min-width: 48px; max-width: 48px; object-fit: cover;" class="rounded-xl bg-forest border border-forest-hover shrink-0" />`
             : `<div style="width: 48px; height: 48px; min-width: 48px;" class="rounded-xl bg-forest border border-forest-hover shrink-0 flex items-center justify-center text-[10px] text-cream/40">Bez</div>`;
+
+          const seriesBadgeHtml = seriesName
+            ? `<span class="inline-block mt-1 bg-gold/15 text-gold border border-gold/40 text-[10px] px-2 py-0.5 rounded-full truncate max-w-full">Séria: ${escapeHtml(seriesName)}</span>`
+            : '';
 
           const chipsHtml = variants.length
             ? variants
@@ -962,12 +1362,14 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
           card.innerHTML = `
             <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <input type="checkbox" class="group-check w-4 h-4 accent-gold cursor-pointer shrink-0" ${isChecked ? 'checked' : ''} aria-label="Vybrať model do skupiny" />
                 ${thumbHtml}
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-semibold text-gold truncate">${escapeHtml(author)} — ${escapeHtml(code)}</p>
                   <p class="text-xs text-cream/65 truncate mt-0.5">${escapeHtml(glasswork)}${item.year_period ? ` • ${escapeHtml(item.year_period)}` : ''} • ${variants.length} ${variants.length === 1 ? 'farba' : 'farby/varianty'}</p>
                   <p class="text-[11px] text-cream/40 truncate">${escapeHtml(item.id)}</p>
+                  ${seriesBadgeHtml}
                 </div>
               </div>
               <div class="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 shrink-0">
@@ -978,6 +1380,13 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             </div>
             <div class="flex flex-wrap items-center gap-1.5">${chipsHtml}</div>
           `;
+
+          card.querySelector('.group-check').addEventListener('change', (e) => {
+            const cb = e.currentTarget;
+            if (cb.checked) selectedGroupItemIds.add(item.id);
+            else selectedGroupItemIds.delete(item.id);
+            updateGroupSelectionInfo();
+          });
 
           card.querySelector('.add-var-btn').addEventListener('click', () => {
             parentItemSel.value = item.id;
@@ -1027,7 +1436,9 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
               );
               if (!delItemRes.ok) throw new Error(`items (${delItemRes.status})`);
 
+              selectedGroupItemIds.delete(item.id);
               showStatus(deleteStatusEl, `Model "${author} – ${code}" bol odstránený.`);
+              logChange('Zmazaný model', `${author} – ${code} (${item.id})`);
               if (parentItemSel.value === item.id) resetFormMode();
               fetchPage(currentPage, currentQuery);
             } catch (err) {
@@ -1123,6 +1534,10 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           const itemId = mode === 'new_item' ? idInput.value.trim() : parentItemSel.value || idInput.value.trim();
           const modelCodeVal = modelInput.value.trim();
           const heightVal = document.getElementById('height_cm').value;
+          const noteSkVal = document.getElementById('note_sk').value.trim();
+          const noteEnVal = document.getElementById('note_en').value.trim();
+          const noteCsVal = document.getElementById('note_cs').value.trim();
+          const seriesVal = (seriesKeyInput?.value || '').trim() || null;
 
           const itemPayload = {
             title: [designerLabel, modelCodeVal].filter(Boolean).join(' – '),
@@ -1131,10 +1546,11 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             glasswork_id: glassworkId,
             category: document.getElementById('category').value.trim(),
             year_period: document.getElementById('year_period').value.trim(),
+            series: seriesVal,
             note: {
-              sk: document.getElementById('note_sk').value.trim(),
-              en: '',
-              cs: '',
+              sk: noteSkVal,
+              en: noteEnVal,
+              cs: noteCsVal,
             },
           };
 
@@ -1148,6 +1564,9 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             uv_image_url: document.getElementById('uv_image_url').value.trim() || null,
             uv_note: document.getElementById('uv_note').value.trim() || '',
             bottom_image_url: document.getElementById('bottom_image_url').value.trim() || null,
+            note_sk: noteSkVal || null,
+            note_en: noteEnVal || null,
+            note_cs: noteCsVal || null,
           };
 
           if (mode === 'new_item') {
@@ -1167,6 +1586,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
 
             showStatus(statusEl, `Hotovo! Model "${itemId}" bol pridaný s 1. farbou.`);
+            logChange('Nový model', `${itemId}${variantPayload.color ? ` • ${variantPayload.color}` : ''}`);
             resetFormMode();
           } else if (mode === 'add_variant') {
             const itemRes = await fetch(
@@ -1184,6 +1604,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
 
             showStatus(statusEl, `Hotovo! K modelu "${itemId}" bola pridaná nová farebná verzia.`);
+            logChange('+ Farba', `${itemId}${variantPayload.color ? ` • ${variantPayload.color}` : ''}`);
             resetFormMode();
           } else {
             const itemRes = await fetch(
@@ -1204,6 +1625,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             if (!varRes.ok) throw new Error(`item_variants (${varRes.status}): ${await varRes.text()}`);
 
             showStatus(statusEl, `Hotovo! Variant modelu "${itemId}" bol upravený.`);
+            logChange('Upravené', `${itemId}${variantPayload.color ? ` • ${variantPayload.color}` : ''}`);
             resetFormMode();
           }
 
@@ -1216,6 +1638,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         }
       });
 
+      renderChangelog();
       fetchPage(0, '');
     })();
   </script>

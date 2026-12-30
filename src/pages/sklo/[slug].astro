@@ -5,9 +5,24 @@ import { loadAllGlassData } from '../../lib/supabase';
 export const prerender = true;
 
 export async function getStaticPaths() {
+  const cleanStr = (val: any) => String(val ?? '').trim();
+
+  const pickNoteObj = (raw: any) => {
+    if (!raw) return { sk: '', en: '', cs: '' };
+    if (typeof raw === 'string') {
+      const s = cleanStr(raw);
+      return { sk: s, en: '', cs: '' };
+    }
+    return {
+      sk: cleanStr(raw.sk),
+      en: cleanStr(raw.en),
+      cs: cleanStr(raw.cs),
+    };
+  };
+
   const pickUvUrl = (candidate: any, dayImage: any) => {
-    const uv = String(candidate || '').trim();
-    const day = String(dayImage || '').trim();
+    const uv = cleanStr(candidate);
+    const day = cleanStr(dayImage);
     if (!uv || uv === day) return '';
     return uv;
   };
@@ -83,22 +98,37 @@ export async function getStaticPaths() {
         });
       });
 
-    const itemUvImage = pickUvUrl(item.uv_image ?? item.uvImage ?? item.uv_url, item.image);
+    const itemDayImage = cleanStr(item.image);
+    const itemUvImage = pickUvUrl(
+      item.uv_image_url ?? item.uv_image ?? item.uvImage ?? item.uv_url,
+      itemDayImage
+    );
+    const itemNotes = pickNoteObj(item.note);
 
     const variantCards = rawVars.length
       ? rawVars.map((v: any, idx: number) => {
-          const fullImage = v.image_url || item.image;
+          const fullImage = cleanStr(v.image_url) || itemDayImage;
+          const thumbImage = cleanStr(v.thumb_url) || fullImage;
+          const varUvRaw = v.uv_image_url ?? v.uv_image ?? v.uvImage ?? v.uv_url;
+
+          const varNoteSk = cleanStr(v.note_sk) || (typeof v.note === 'object' ? cleanStr(v.note?.sk) : cleanStr(v.note));
+          const varNoteEn = cleanStr(v.note_en) || (typeof v.note === 'object' ? cleanStr(v.note?.en) : '');
+          const varNoteCs = cleanStr(v.note_cs) || (typeof v.note === 'object' ? cleanStr(v.note?.cs) : '');
+
           return {
             id: v.id || `var-${idx}`,
             label: v.height_cm ? `${v.height_cm} cm` : v.label || `Variant ${idx + 1}`,
             meta: [v.year || item.year, v.color].filter(Boolean).join(' • '),
-            image: v.thumb_url || v.image_url || item.image,
+            image: thumbImage,
             fullImage,
-            uvImage: pickUvUrl(v.uv_image ?? v.uvImage ?? v.uv_url, fullImage),
-            color: v.color || item.color || '',
+            uvImage: pickUvUrl(varUvRaw, fullImage),
+            color: cleanStr(v.color) || cleanStr(item.color),
             height_cm: v.height_cm ?? item.height_cm ?? '',
-            dimensions: v.dimensions || item.dimensions || '',
-            year: v.year || item.year || '',
+            dimensions: cleanStr(v.dimensions) || cleanStr(item.dimensions),
+            year: cleanStr(v.year) || cleanStr(item.year),
+            note: varNoteSk,
+            noteEn: varNoteEn,
+            noteCs: varNoteCs,
           };
         })
       : [
@@ -106,13 +136,16 @@ export async function getStaticPaths() {
             id: 'main',
             label: item.height_cm ? `${item.height_cm} cm` : 'Hlavný kus',
             meta: [item.year, item.color].filter(Boolean).join(' • '),
-            image: item.thumbImage || item.image,
-            fullImage: item.image,
+            image: cleanStr(item.thumbImage) || itemDayImage,
+            fullImage: itemDayImage,
             uvImage: itemUvImage,
-            color: item.color || '',
+            color: cleanStr(item.color),
             height_cm: item.height_cm ?? '',
-            dimensions: item.dimensions || '',
-            year: item.year || '',
+            dimensions: cleanStr(item.dimensions),
+            year: cleanStr(item.year),
+            note: '',
+            noteEn: '',
+            noteCs: '',
           },
         ];
 
@@ -125,6 +158,7 @@ export async function getStaticPaths() {
       params: { slug: String(item.id) },
       props: {
         item,
+        itemNotes,
         itemUvImage,
         variantCards,
         seriesItems,
@@ -134,10 +168,18 @@ export async function getStaticPaths() {
   });
 }
 
-const { item, itemUvImage = '', variantCards, seriesItems, catalogueLinks } = Astro.props;
+const { item, itemNotes, itemUvImage = '', variantCards, seriesItems, catalogueLinks } = Astro.props;
 const modelLabel = item.model_code || item.id || '—';
 const title = `${[item.author, item.model_code ? `vzor ${item.model_code}` : '', item.glassworks].filter(Boolean).join(' – ')} | Glass Atlas`;
-const desc = (item.note?.sk || `${item.author} – ${item.glassworks || ''} ${item.model_code || ''}`).slice(0, 155);
+
+const firstCard = variantCards[0] || {};
+const initialNotes = {
+  sk: String(firstCard.note || '').trim() || itemNotes.sk,
+  en: String(firstCard.noteEn || '').trim() || itemNotes.en,
+  cs: String(firstCard.noteCs || '').trim() || itemNotes.cs,
+};
+const initialNote = initialNotes.sk || initialNotes.en || initialNotes.cs;
+const desc = (initialNote || `${item.author} – ${item.glassworks || ''} ${item.model_code || ''}`).slice(0, 155);
 
 const cleanDims =
   item.dimensions &&
@@ -158,11 +200,12 @@ const showUvSwitchInitially = Boolean(itemUvImage);
 <Layout title={title} description={desc} ogImage={item.image}>
   <section class="fade-in pt-1 pb-8">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- ĽAVÝ STĹPEC: SPÄŤ + METADÁTA + SKENY + STATICKÁ MRIEŽKA SÉRIE (VRÁTANE AKTUÁLNEHO KUSU) -->
+      <!-- ĽAVÝ STĹPEC: SPÄŤ + METADÁTA + SKENY + STATICKÁ MRIEŽKA SÉRIE -->
       <div class="lg:col-span-5 space-y-3">
         <div>
           <a
             href="/katalog/"
+            data-i18n="backToCatalog"
             class="inline-flex items-center gap-2 bg-forest-light hover:bg-forest-hover text-gold hover:text-gold-hover border border-gold/50 hover:border-gold font-semibold text-sm px-4 py-1.5 rounded-full transition"
           >
             &larr; Späť na katalóg
@@ -176,15 +219,18 @@ const showUvSwitchInitially = Boolean(itemUvImage);
 
         <div class="text-sm text-cream/90 space-y-1">
           <p>
-            Vzor: <strong>{item.model_code || '—'}</strong> • Rok: <strong id="detail-year">{item.year || '—'}</strong>
+            <span data-i18n="patternPrefix">Vzor</span>: <strong>{item.model_code || '—'}</strong> •
+            <span data-i18n="yearPrefix">Rok</span>: <strong id="detail-year">{item.year || '—'}</strong>
           </p>
           <p id="detail-color-height" class="text-cream/85">
             <span data-color-wrap class={item.color ? '' : 'hidden'}>
-              Farba: <strong id="detail-color">{item.color || ''}</strong>
+              <span data-i18n="colorPrefix">Farba</span>:{' '}
+              <strong id="detail-color" data-raw-color={item.color || ''}>{item.color || ''}</strong>
             </span>
             <span data-sep-wrap class={item.color && item.height_cm ? '' : 'hidden'}> • </span>
             <span data-height-wrap class={item.height_cm ? '' : 'hidden'}>
-              Výška: <strong id="detail-height">{item.height_cm ? `${item.height_cm} cm` : ''}</strong>
+              <span data-i18n="heightPrefix">Výška</span>:{' '}
+              <strong id="detail-height">{item.height_cm ? `${item.height_cm} cm` : ''}</strong>
             </span>
           </p>
           <p id="detail-dimensions" class={`text-xs text-cream/75 ${cleanDims ? '' : 'hidden'}`}>
@@ -194,13 +240,22 @@ const showUvSwitchInitially = Boolean(itemUvImage);
 
         {item.uvReactive && item.uvNote && (
           <p class="text-xs text-uv bg-forest-light border border-uv/30 rounded-xl px-3 py-1.5 inline-block">
-            <strong>UV reakcia:</strong> {item.uvNote}
+            <strong data-i18n="uvReactiveLabel">UV reaktívne sklo</strong>: {item.uvNote}
           </p>
         )}
 
-        {item.note?.sk && (
-          <p class="text-sm text-cream/80 leading-relaxed">{item.note.sk}</p>
-        )}
+        <p
+          id="detail-note"
+          class="item-note text-sm text-cream/80 leading-relaxed"
+          data-note-sk={initialNotes.sk}
+          data-note-en={initialNotes.en}
+          data-note-cs={initialNotes.cs}
+          data-item-note-sk={itemNotes.sk}
+          data-item-note-en={itemNotes.en}
+          data-item-note-cs={itemNotes.cs}
+        >
+          {initialNote}
+        </p>
 
         {catalogueLinks.length > 0 && (
           <div class="pt-0.5 space-y-1.5">
@@ -223,7 +278,7 @@ const showUvSwitchInitially = Boolean(itemUvImage);
         {seriesItems.length > 0 && (
           <div class="space-y-2.5 pt-1">
             <p class="text-xs uppercase tracking-wider text-cream/75 font-semibold">
-              Varianty modelu {modelLabel} ({seriesItems.length})
+              <span data-i18n="seriesPrefix">Séria</span> {modelLabel} ({seriesItems.length})
             </p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {seriesItems.map((sib: any) => {
@@ -313,7 +368,7 @@ const showUvSwitchInitially = Boolean(itemUvImage);
             id="detail-main-img"
             src={item.image}
             alt={`${item.author} – ${item.model_code}`}
-            class="!max-h-[340px] sm:!max-h-[370px] w-auto max-w-full object-contain rounded-xl shadow-xl transition-all duration-300 ease-out opacity-100"
+            class="!max-h-[340px] sm:!max-h-[370px] w-auto max-w-full object-contain rounded-xl shadow-xl transition-opacity duration-200 ease-out opacity-100"
           />
         </div>
 
@@ -359,6 +414,9 @@ const showUvSwitchInitially = Boolean(itemUvImage);
                   data-height={v.height_cm}
                   data-dimensions={v.dimensions}
                   data-year={v.year}
+                  data-note={v.note || ''}
+                  data-note-en={v.noteEn || ''}
+                  data-note-cs={v.noteCs || ''}
                   class={`snap-start shrink-0 w-[82px] sm:w-[88px] text-left bg-forest border rounded-xl overflow-hidden transition cursor-pointer ${
                     i === 0 ? 'border-gold ring-1 ring-gold/50' : 'border-forest-hover hover:border-gold/60'
                   }`}
@@ -394,9 +452,41 @@ const showUvSwitchInitially = Boolean(itemUvImage);
   const heightEl = document.getElementById('detail-height');
   const dimsEl = document.getElementById('detail-dimensions');
   const yearEl = document.getElementById('detail-year');
+  const noteEl = document.getElementById('detail-note');
 
   let uvActive = false;
   let swapTimer = 0;
+
+  const getCurrentLang = () => {
+    try {
+      const saved = localStorage.getItem('ga_lang');
+      if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+    } catch (_) {}
+    return document.documentElement.lang === 'en' || document.documentElement.lang === 'cs'
+      ? document.documentElement.lang
+      : 'sk';
+  };
+
+  const applyColorTranslation = () => {
+    if (!colorEl) return;
+    const raw = colorEl.getAttribute('data-raw-color') || colorEl.textContent || '';
+    const lang = getCurrentLang();
+    const w = /** @type {any} */ (window);
+    const translated =
+      typeof w.translateGlassColor === 'function' ? w.translateGlassColor(raw, lang) : raw;
+    colorEl.textContent = translated;
+  };
+
+  const applyNoteForCurrentLang = () => {
+    if (!(noteEl instanceof HTMLElement)) return;
+    const lang = getCurrentLang();
+    const sk = (noteEl.dataset.noteSk || '').trim();
+    const en = (noteEl.dataset.noteEn || '').trim();
+    const cs = (noteEl.dataset.noteCs || '').trim();
+    const chosen = (lang === 'en' ? en : lang === 'cs' ? cs : sk) || sk || en || cs;
+    noteEl.textContent = chosen;
+    noteEl.classList.toggle('hidden', !chosen);
+  };
 
   const setMainImageSmooth = (nextSrc) => {
     if (!(mainImg instanceof HTMLImageElement) || !nextSrc) return;
@@ -411,21 +501,26 @@ const showUvSwitchInitially = Boolean(itemUvImage);
     mainImg.classList.add('opacity-0');
 
     swapTimer = window.setTimeout(() => {
-      mainImg.onload = () => {
+      const finish = () => {
         mainImg.classList.remove('opacity-0');
         mainImg.classList.add('opacity-100');
       };
+      mainImg.onload = finish;
+      mainImg.onerror = finish;
       mainImg.src = nextSrc;
-      if (mainImg.complete) {
-        mainImg.classList.remove('opacity-0');
-        mainImg.classList.add('opacity-100');
-      }
-    }, 130);
+      if (mainImg.complete) finish();
+    }, 90);
   };
 
   const syncUvToggle = () => {
-    if (!(uvToggle instanceof HTMLButtonElement)) return;
-    const daySrc = uvToggle.dataset.daySrc || '';
+    if (!(uvToggle instanceof HTMLButtonElement)) {
+      const activeBtn = document.querySelector('[data-variant-btn].border-gold');
+      const fallbackDay = activeBtn?.getAttribute('data-img') || mainImg?.getAttribute('src') || '';
+      setMainImageSmooth(fallbackDay);
+      return;
+    }
+
+    const daySrc = (uvToggle.dataset.daySrc || '').trim();
     const uvSrc = (uvToggle.dataset.uvSrc || '').trim();
     const hasRealUv = Boolean(uvSrc && uvSrc !== daySrc);
 
@@ -459,7 +554,7 @@ const showUvSwitchInitially = Boolean(itemUvImage);
 
   uvToggle?.addEventListener('click', () => {
     if (!(uvToggle instanceof HTMLButtonElement)) return;
-    const daySrc = uvToggle.dataset.daySrc || '';
+    const daySrc = (uvToggle.dataset.daySrc || '').trim();
     const uvSrc = (uvToggle.dataset.uvSrc || '').trim();
     if (!uvSrc || uvSrc === daySrc) return;
     uvActive = !uvActive;
@@ -472,25 +567,31 @@ const showUvSwitchInitially = Boolean(itemUvImage);
       btns.forEach((b) => b.classList.remove('border-gold', 'ring-1', 'ring-gold/50'));
       el.classList.add('border-gold', 'ring-1', 'ring-gold/50');
 
-      const dayImg = el.dataset.img || '';
-      const uvImg = el.dataset.uvImg || '';
+      const dayImg = (el.dataset.img || '').trim();
+      const uvImg = (el.dataset.uvImg || '').trim();
+      uvActive = false;
+
       if (uvToggle instanceof HTMLButtonElement) {
         uvToggle.dataset.daySrc = dayImg;
         uvToggle.dataset.uvSrc = uvImg;
+        syncUvToggle();
+      } else {
+        setMainImageSmooth(dayImg);
       }
-      uvActive = false;
-      syncUvToggle();
 
-      const color = el.dataset.color || '';
-      const height = el.dataset.height || '';
-      if (colorEl) colorEl.textContent = color;
+      const color = (el.dataset.color || '').trim();
+      const height = (el.dataset.height || '').trim();
+      if (colorEl) {
+        colorEl.setAttribute('data-raw-color', color);
+        applyColorTranslation();
+      }
       if (colorWrap) colorWrap.classList.toggle('hidden', !color);
 
       if (heightEl) heightEl.textContent = height ? `${height} cm` : '';
       if (heightWrap) heightWrap.classList.toggle('hidden', !height);
       if (sepWrap) sepWrap.classList.toggle('hidden', !(color && height));
 
-      const rawDims = el.dataset.dimensions || '';
+      const rawDims = (el.dataset.dimensions || '').trim();
       const isDupHeight =
         height && rawDims.toLowerCase().replace(/\s+/g, '') === `výška${height.toLowerCase()}cm`;
       if (dimsEl) {
@@ -498,7 +599,23 @@ const showUvSwitchInitially = Boolean(itemUvImage);
         dimsEl.textContent = nextDims;
         dimsEl.classList.toggle('hidden', !nextDims);
       }
+
       if (yearEl && el.dataset.year) yearEl.textContent = el.dataset.year;
+
+      if (noteEl instanceof HTMLElement) {
+        const itemNoteSk = (noteEl.dataset.itemNoteSk || '').trim();
+        const itemNoteEn = (noteEl.dataset.itemNoteEn || '').trim();
+        const itemNoteCs = (noteEl.dataset.itemNoteCs || '').trim();
+
+        const nextSk = (el.dataset.note || '').trim() || itemNoteSk;
+        const nextEn = (el.dataset.noteEn || '').trim() || itemNoteEn;
+        const nextCs = (el.dataset.noteCs || '').trim() || itemNoteCs;
+
+        noteEl.dataset.noteSk = nextSk;
+        noteEl.dataset.noteEn = nextEn;
+        noteEl.dataset.noteCs = nextCs;
+        applyNoteForCurrentLang();
+      }
     });
   });
 
@@ -514,5 +631,12 @@ const showUvSwitchInitially = Boolean(itemUvImage);
     });
   });
 
+  window.addEventListener('ga:langchange', () => {
+    applyNoteForCurrentLang();
+    applyColorTranslation();
+  });
+
   syncUvToggle();
+  applyNoteForCurrentLang();
+  applyColorTranslation();
 </script>

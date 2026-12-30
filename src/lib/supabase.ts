@@ -19,6 +19,31 @@ const safeFetchArray = async (path: string): Promise<any[]> => {
   }
 };
 
+export function groupItemsBySeries(items: any[]) {
+  const groups = new Map<string, any[]>();
+
+  for (const item of items || []) {
+    const key =
+      (item.series_id && `id:${String(item.series_id)}`) ||
+      (item.series_slug && `slug:${String(item.series_slug)}`) ||
+      (item.series && `name:${String(item.series).trim().toLowerCase()}`) ||
+      `item:${String(item.id)}`;
+
+    const list = groups.get(key) || [];
+    list.push(item);
+    groups.set(key, list);
+  }
+
+  return Array.from(groups.values()).map((groupItems) => {
+    const primary = groupItems[0];
+    return {
+      ...primary,
+      seriesItems: groupItems,
+      seriesCount: groupItems.length,
+    };
+  });
+}
+
 export async function loadAllGlassData() {
   const [
     itemsRes,
