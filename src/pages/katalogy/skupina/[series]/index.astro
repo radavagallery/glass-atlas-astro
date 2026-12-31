@@ -2,65 +2,239 @@
 import Layout from '../../../../layouts/Layout.astro';
 import { loadAllGlassData, buildCatalogues } from '../../../../lib/supabase';
 
-export async function getStaticPaths() {
-  const slugifyLocal = (str: string): string =>
-    String(str || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+export const prerender = false;
 
-  const getSeriesNameLocal = (cat: any): string => {
-    const raw =
-      cat?.series ||
-      cat?.group_name ||
-      cat?.groupName ||
-      cat?.collection ||
-      cat?.glasswork ||
-      cat?.glassworkName ||
-      '';
-    const trimmed = String(raw).trim();
-    if (trimmed) return trimmed;
+const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
+const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
 
-    const title = String(cat?.title || '').trim();
-    const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
-    return match ? match[1].trim() : title || 'Ostatné';
-  };
+const slugifyLocal = (str: string): string =>
+  String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 
-  const data = await loadAllGlassData();
-  const catalogues = buildCatalogues(data);
+const getSeriesNameLocal = (cat: any): string => {
+  const raw =
+    cat?.series ||
+    cat?.group_name ||
+    cat?.groupName ||
+    cat?.collection ||
+    cat?.glasswork ||
+    cat?.glassworkName ||
+    '';
+  const trimmed = String(raw).trim();
+  if (trimmed) return trimmed;
 
-  const grouped = new Map<string, { name: string; items: any[] }>();
-  for (const cat of catalogues) {
-    const name = getSeriesNameLocal(cat);
-    const seriesSlug = slugifyLocal(name) || 'ostatne';
-    if (!grouped.has(seriesSlug)) grouped.set(seriesSlug, { name, items: [] });
-    grouped.get(seriesSlug)!.items.push({
-      ...cat,
-      _safeSlug: cat?.slug || slugifyLocal(cat?.title || cat?.id || 'katalog'),
-    });
+  const title = String(cat?.title || '').trim();
+  const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
+  return match ? match[1].trim() : title || 'Ostatné';
+};
+
+const pluralizeRocnik = (count: number): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (n === 1) return 'ročník';
+  if (n >= 2 && n <= 4) return 'ročníky';
+  return 'ročníkov';
+};
+
+const pluralizeStrana = (count: number): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (n === 1) return 'strana';
+  if (n >= 2 && n <= 4) return 'strany';
+  return 'strán';
+};
+
+const formatRemainingMessage = (missing: number): string => {
+  const n = Math.abs(Number(missing) || 0);
+  if (n === 1) return 'K dokončeniu nám chýba ešte 1 kus.';
+  if (n >= 2 && n <= 4) return `K dokončeniu nám chýbajú ešte ${n} kusy.`;
+  return `K dokončeniu nám chýba ešte ${n} kusov.`;
+};
+
+const { series = '' } = Astro.params;
+const data = await loadAllGlassData();
+const catalogues = buildCatalogues(data);
+
+let seriesName = series;
+const seenSlugs = new Set<string>();
+const rawEditions: any[] = [];
+
+for (const cat of catalogues) {
+  const sName = getSeriesNameLocal(cat);
+  const sSlug = slugifyLocal(sName) || 'ostatne';
+  if (sSlug !== series) continue;
+
+  seriesName = sName;
+  const baseSlug = cat?.slug || slugifyLocal(cat?.title || cat?.id || 'katalog');
+  let safeSlug = baseSlug;
+  let counter = 2;
+  while (seenSlugs.has(`${sSlug}/${safeSlug}`)) {
+    safeSlug = `${baseSlug}-${counter++}`;
   }
+  seenSlugs.add(`${sSlug}/${safeSlug}`);
 
-  return Array.from(grouped.entries()).map(([series, val]) => ({
-    params: { series },
-    props: {
-      series,
-      seriesName: val.name,
-      editions: val.items.sort((a, b) =>
-        String(a.year || a.title || '').localeCompare(String(b.year || b.title || ''), 'sk', {
-          numeric: true,
-        })
-      ),
-    },
-  }));
+  rawEditions.push({ ...cat, _safeSlug: safeSlug });
 }
 
-const { series, seriesName, editions } = Astro.props;
+rawEditions.sort((a, b) =>
+  String(a.year || a.title || '').localeCompare(String(b.year || b.title || ''), 'sk', {
+    numeric: true,
+  })
+);
+
+// Zber ID všetkých strán naprieč ročníkmi série pre live počítanie zo Supabase
+const allPageIds: string[] = [];
+const pageToEditionIdx = new Map<string, number>();
+
+rawEditions.forEach((cat, edIdx) => {
+  const pages = Array.isArray(cat?.pages) ? cat.pages : [];
+  for (const p of pages) {
+    if (p?.id !== undefined && p?.id !== null) {
+      const idStr = String(p.id);
+      allPageIds.push(idStr);
+      pageToEditionIdx.set(idStr, edIdx);
+    }
+  }
+});
+
+const pageMetaById = new Map<string, any>();
+const linksByPageId = new Map<string, any[]>();
+const itemsById = new Map<string, any>();
+const varsByItemId = new Map<string, any[]>();
+
+if (allPageIds.length > 0) {
+  try {
+    const headers = {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+    };
+    const encodedPageIds = encodeURIComponent(allPageIds.join(',')).replace(/%2C/g, ',');
+
+    const [pagesRes, linksRes] = await Promise.all([
+      fetch(
+        `${SUPABASE_URL}/catalogue_pages?id=in.(${encodedPageIds})&select=id,expected_items_count,image_url`,
+        { headers }
+      ),
+      fetch(
+        `${SUPABASE_URL}/catalogue_page_items?page_id=in.(${encodedPageIds})&select=page_id,item_id,sort_order&order=sort_order.asc`,
+        { headers }
+      ),
+    ]);
+
+    if (pagesRes.ok) {
+      for (const row of await pagesRes.json()) {
+        pageMetaById.set(String(row.id), row);
+      }
+    }
+
+    let allLinks: any[] = [];
+    if (linksRes.ok) {
+      allLinks = await linksRes.json();
+      for (const l of allLinks) {
+        const key = String(l.page_id);
+        const list = linksByPageId.get(key) || [];
+        list.push(l);
+        linksByPageId.set(key, list);
+      }
+    }
+
+    const itemIds = [...new Set(allLinks.map((l: any) => l.item_id).filter(Boolean))];
+    if (itemIds.length > 0) {
+      const encodedItemIds = encodeURIComponent(itemIds.join(',')).replace(/%2C/g, ',');
+      const [itemsRes, varsRes] = await Promise.all([
+        fetch(`${SUPABASE_URL}/items?id=in.(${encodedItemIds})`, { headers }),
+        fetch(
+          `${SUPABASE_URL}/item_variants?item_id=in.(${encodedItemIds})&select=item_id,thumb_url,image_url`,
+          { headers }
+        ),
+      ]);
+
+      if (itemsRes.ok) {
+        for (const it of await itemsRes.json()) {
+          itemsById.set(String(it.id), it);
+        }
+      }
+      if (varsRes.ok) {
+        for (const v of await varsRes.json()) {
+          const list = varsByItemId.get(String(v.item_id)) || [];
+          list.push(v);
+          varsByItemId.set(String(v.item_id), list);
+        }
+      }
+    }
+  } catch {
+    // Fallback na statické údaje z buildCatalogues
+  }
+}
+
+const editions = rawEditions.map((cat) => {
+  const pages = Array.isArray(cat?.pages) ? cat.pages : [];
+  let completedCount = 0;
+  let totalExpected = 0;
+
+  if (pages.length > 0) {
+    for (const p of pages) {
+      const idStr = p?.id !== undefined && p?.id !== null ? String(p.id) : null;
+      const dbPage = idStr ? pageMetaById.get(idStr) : null;
+      const expectedRaw = Number(
+        dbPage?.expected_items_count ?? p?.expected_items_count ?? p?.expectedItemsCount ?? 0
+      );
+
+      const links = idStr ? linksByPageId.get(idStr) || [] : [];
+      let withPhoto = 0;
+      let totalLinked = 0;
+
+      if (links.length > 0) {
+        totalLinked = links.length;
+        withPhoto = links.filter((l: any) => {
+          const item = itemsById.get(String(l.item_id)) || {};
+          const firstVar = (varsByItemId.get(String(l.item_id)) || [])[0] || {};
+          return Boolean(firstVar.thumb_url || firstVar.image_url || item.thumb_url || item.image_url);
+        }).length;
+      } else {
+        const fallbackEntries = Array.isArray(p?.items) ? p.items : [];
+        totalLinked = fallbackEntries.length;
+        withPhoto = fallbackEntries.filter((it: any) =>
+          Boolean(it?.thumbUrl || it?.imageUrl || it?.image_url)
+        ).length;
+      }
+
+      const denom = expectedRaw > 0 ? expectedRaw : totalLinked;
+      totalExpected += denom;
+      completedCount += withPhoto;
+    }
+  } else {
+    totalExpected = Number(cat?.totalEntries || 0);
+    completedCount = totalExpected;
+  }
+
+  const isComplete = totalExpected > 0 && completedCount >= totalExpected;
+  const progressPct = totalExpected > 0 ? Math.min(100, Math.round((completedCount / totalExpected) * 100)) : 0;
+  const missingCount = Math.max(0, totalExpected - completedCount);
+
+  return {
+    ...cat,
+    completedCount,
+    totalExpected,
+    isComplete,
+    progressPct,
+    missingCount,
+    statusMessage: isComplete ? 'Katalóg je kompletný.' : formatRemainingMessage(missingCount),
+  };
+});
+
+const gridColsClass =
+  editions.length <= 2
+    ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3'
+    : editions.length <= 4
+      ? 'grid-cols-2 sm:grid-cols-4 gap-3'
+      : 'grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-3';
 ---
 
 <Layout title={`${seriesName} – Ročníky katalógov | Glass Atlas`}>
-  <section class="fade-in space-y-8">
+  <section class="fade-in space-y-5">
     <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
       <a href="/" class="hover:text-gold transition">Domov</a>
       <span>/</span>
@@ -69,24 +243,40 @@ const { series, seriesName, editions } = Astro.props;
       <span class="text-gold font-semibold">{seriesName}</span>
     </nav>
 
-    <div class="border-b border-forest-light pb-6 flex flex-wrap items-end justify-between gap-4">
+    <div class="border-b border-forest-light pb-4 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p class="text-gold text-xs uppercase tracking-widest font-semibold">Ročníky a vydania</p>
-        <h1 class="font-display text-4xl text-cream mt-1">{seriesName}</h1>
+        <h1 class="font-display text-3xl sm:text-4xl text-cream mt-0.5">{seriesName}</h1>
         <p class="text-xs text-cream/60 mt-1">
           Vyber ročník katalógu a otvoríš jeho jednotlivé strany.
         </p>
       </div>
       <p class="text-xs text-cream/60">
-        {editions.length} {editions.length === 1 ? 'ročník' : 'ročníkov'}
+        {editions.length} {pluralizeRocnik(editions.length)}
       </p>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    {editions.length > 1 && (
+      <div class="bg-forest-light/35 border border-forest-hover rounded-2xl px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+        <span class="text-[10px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
+          Ročníky:
+        </span>
+        {editions.map((cat: any) => (
+          <a
+            href={`/katalogy/skupina/${series}/${cat._safeSlug}/`}
+            class="shrink-0 px-2.5 py-0.5 rounded-full text-xs bg-forest/65 border border-forest-hover text-cream/80 hover:text-gold hover:border-gold/60 transition"
+          >
+            {cat.year || cat.title}
+          </a>
+        ))}
+      </div>
+    )}
+
+    <div class={`grid ${gridColsClass}`}>
       {editions.map((cat: any) => (
         <a
           href={`/katalogy/skupina/${series}/${cat._safeSlug}/`}
-          class="group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-2xl overflow-hidden transition flex flex-col shadow-md"
+          class="group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-xl overflow-hidden transition flex flex-col shadow-sm"
         >
           <div class="aspect-[4/3] bg-forest overflow-hidden border-b border-forest-hover/70 relative">
             {cat.coverUrl ? (
@@ -95,26 +285,54 @@ const { series, seriesName, editions } = Astro.props;
                 alt={cat.title}
                 loading="lazy"
                 onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
-                class="w-full h-full object-cover group-hover:scale-105 transition"
+                class="w-full h-full object-cover group-hover:scale-[1.03] transition"
               />
             ) : null}
             <div
-              class={`${cat.coverUrl ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-xs text-cream/40`}
+              class={`${cat.coverUrl ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-[10px] text-cream/40`}
             >
               Bez obálky
             </div>
           </div>
 
-          <div class="p-4 flex items-baseline justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="font-display text-xl text-gold group-hover:text-gold-hover truncate transition">
-                {cat.year ? `${seriesName} ${cat.year}` : cat.title}
-              </h2>
-              <p class="text-xs text-cream/60 truncate">{cat.title}</p>
+          <div class="p-3 flex-1 flex flex-col justify-between gap-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h2 class="font-display text-sm text-gold group-hover:text-gold-hover truncate transition">
+                  {cat.year ? `${seriesName} ${cat.year}` : cat.title}
+                </h2>
+                <p class="text-[10px] text-cream/60 truncate">
+                  {cat.pageCount} {pluralizeStrana(cat.pageCount)}
+                </p>
+              </div>
+              <span class="text-gold/80 group-hover:translate-x-0.5 transition-transform text-xs shrink-0">
+                →
+              </span>
             </div>
-            <span class="text-xs text-cream/70 shrink-0">
-              {cat.pageCount} strán · {cat.totalEntries} položiek
-            </span>
+
+            {cat.totalExpected > 0 && (
+              <div class="space-y-1.5 pt-1 border-t border-forest-hover/60">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-semibold">
+                  <span class={cat.isComplete ? 'text-emerald-300' : 'text-gold/90'}>
+                    {cat.completedCount}/{cat.totalExpected} kusov
+                  </span>
+                  <span class="text-cream/55">{cat.progressPct}%</span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-forest overflow-hidden border border-forest-hover/80">
+                  <div
+                    class={`h-full transition-all ${cat.isComplete ? 'bg-emerald-400' : 'bg-gold'}`}
+                    style={`width: ${cat.progressPct}%`}
+                  />
+                </div>
+                <p
+                  class={`text-[10px] leading-snug ${
+                    cat.isComplete ? 'text-emerald-200/90' : 'text-cream/65'
+                  }`}
+                >
+                  {cat.statusMessage}
+                </p>
+              </div>
+            )}
           </div>
         </a>
       ))}

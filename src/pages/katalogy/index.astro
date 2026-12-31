@@ -31,6 +31,20 @@ function getSeriesName(cat: any): string {
   return match ? match[1].trim() : title || 'Ostatné';
 }
 
+function pluralizeKatalog(count: number): string {
+  const n = Math.abs(Number(count) || 0);
+  if (n === 1) return 'katalóg';
+  if (n >= 2 && n <= 4) return 'katalógy';
+  return 'katalógov';
+}
+
+function pluralizeSkupina(count: number): string {
+  const n = Math.abs(Number(count) || 0);
+  if (n === 1) return 'skupina';
+  if (n >= 2 && n <= 4) return 'skupiny';
+  return 'skupín';
+}
+
 const groupsMap = new Map<
   string,
   {
@@ -97,7 +111,7 @@ const groups = Array.from(groupsMap.values())
         </p>
       </div>
       <p class="text-xs text-cream/60">
-        {groups.length} {groups.length === 1 ? 'skupina' : 'skupín'} · {catalogues.length} ročníkov
+        {groups.length} {pluralizeSkupina(groups.length)} · {catalogues.length} {pluralizeKatalog(catalogues.length)}
       </p>
     </div>
 
@@ -137,7 +151,7 @@ const groups = Array.from(groupsMap.values())
                 {group.yearRange && <p class="text-xs text-cream/60">{group.yearRange}</p>}
               </div>
               <span class="text-xs text-cream/75 shrink-0">
-                {group.editionsCount} {group.editionsCount === 1 ? 'ročník' : 'ročníkov'} →
+                {group.editionsCount} {pluralizeKatalog(group.editionsCount)} →
               </span>
             </div>
           </a>

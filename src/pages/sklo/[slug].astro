@@ -15,6 +15,23 @@ export async function getStaticPaths() {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
+  const getSeriesName = (cat: any): string => {
+    const raw =
+      cat?.series ||
+      cat?.group_name ||
+      cat?.groupName ||
+      cat?.collection ||
+      cat?.glasswork ||
+      cat?.glassworkName ||
+      '';
+    const trimmed = cleanStr(raw);
+    if (trimmed) return trimmed;
+
+    const title = cleanStr(cat?.title || cat?.name);
+    const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
+    return match ? match[1].trim() : title || 'Ostatné';
+  };
+
   const pickNoteObj = (raw: any) => {
     if (!raw) return { sk: '', en: '', cs: '' };
     if (typeof raw === 'string') {
@@ -56,8 +73,59 @@ export async function getStaticPaths() {
     }
   }
 
-  const catalogueById = new Map((catalogues || []).map((c: any) => [String(c.id), c]));
-  const pageById = new Map((pages || []).map((p: any) => [String(p.id), p]));
+  const catalogueMetaById = new Map<
+    string,
+    { raw: any; seriesSlug: string; seriesName: string; catSlug: string; label: string }
+  >();
+  const seenCatalogueSlugs = new Set<string>();
+
+  for (const cat of catalogues || []) {
+    const sName = getSeriesName(cat);
+    const sSlug = slugify(sName) || 'ostatne';
+    const titleSlug = slugify(cat?.title || cat?.name || '');
+    const rawSlug = slugify(cat?.slug || '');
+    const yearStr = cleanStr(cat?.year);
+    let baseSlug = titleSlug || rawSlug || slugify(cat?.id || 'katalog');
+    if (yearStr && baseSlug && !baseSlug.endsWith(`-${yearStr}`)) {
+      baseSlug = `${baseSlug}-${yearStr}`;
+    }
+
+    let cSlug = baseSlug;
+    let catCounter = 2;
+    while (seenCatalogueSlugs.has(`${sSlug}/${cSlug}`)) {
+      cSlug = `${baseSlug}-${catCounter++}`;
+    }
+    seenCatalogueSlugs.add(`${sSlug}/${cSlug}`);
+
+    const label = cat?.year
+      ? `${sName} ${cat.year}`
+      : cleanStr(cat?.name || cat?.title) || 'Katalóg';
+
+    catalogueMetaById.set(String(cat.id), {
+      raw: cat,
+      seriesSlug: sSlug,
+      seriesName: sName,
+      catSlug: cSlug,
+      label,
+    });
+  }
+
+  const pageById = new Map<string, any>((pages || []).map((p: any) => [String(p.id), p]));
+
+  const pageSlugById = new Map<string, string>();
+  const seenPageSlugsByCat = new Map<string, Map<string, number>>();
+  for (const p of pages || []) {
+    if (p?.id === undefined || p?.id === null) continue;
+    const catKey = String(p.catalogue_id ?? '');
+    const pNum = p?.page_number ?? p?.pageNumber ?? 1;
+    const basePageSlug = `strana-${pNum}`;
+    const map = seenPageSlugsByCat.get(catKey) || new Map<string, number>();
+    const count = (map.get(basePageSlug) || 0) + 1;
+    map.set(basePageSlug, count);
+    seenPageSlugsByCat.set(catKey, map);
+    const pSlug = count === 1 ? basePageSlug : `${basePageSlug}-${count}`;
+    pageSlugById.set(String(p.id), pSlug);
+  }
 
   const variantsByItemId = new Map<string, any[]>();
   for (const v of variants || []) {
@@ -68,22 +136,36 @@ export async function getStaticPaths() {
     variantsByItemId.set(key, list);
   }
 
-  const linksByItemId = new Map<string, Array<{ label: string; href: string }>>();
+  const linksByItemId = new Map<string, Array<{ label: string; href: string; sortOrder: number | null }>>();
   for (const pi of pageItems || []) {
     if (!pi?.item_id) continue;
     const pageKey = String(pi.page_id ?? pi.catalogue_page_id ?? '');
     const page = pageById.get(pageKey);
     const catKey = String(pi.catalogue_id ?? page?.catalogue_id ?? '');
-    const cat = catalogueById.get(catKey);
-    const label =
-      [cat?.name || cat?.title, page?.page_number ? `str. ${page.page_number}` : '']
+    const catMeta = catalogueMetaById.get(catKey);
+
+    const pNum = page?.page_number ?? page?.pageNumber;
+    const pSlug = pageSlugById.get(pageKey) || (pNum ? `strana-${pNum}` : '');
+    const sortOrder =
+      pi?.sort_order === null || pi?.sort_order === undefined ? null : Number(pi.sort_order);
+
+    const href =
+      catMeta && pSlug
+        ? `/katalogy/skupina/${catMeta.seriesSlug}/${catMeta.catSlug}/${pSlug}/`
+        : catMeta
+          ? `/katalogy/skupina/${catMeta.seriesSlug}/${catMeta.catSlug}/`
+          : '/katalogy/';
+
+    const baseLabel =
+      [catMeta?.label, pNum ? `Strana ${pNum}` : '']
         .filter(Boolean)
         .join(' – ') || 'Katalógový sken';
-    const href = page?.id ? `/katalog/sken/${page.id}/` : '/katalog/';
+    const label = sortOrder && sortOrder > 0 ? `${baseLabel} (#${sortOrder})` : baseLabel;
+
     const itemKey = String(pi.item_id);
     const arr = linksByItemId.get(itemKey) || [];
-    if (!arr.some((x) => x.label === label && x.href === href)) {
-      arr.push({ label, href });
+    if (!arr.some((x) => x.href === href && x.label === label)) {
+      arr.push({ label, href, sortOrder });
     }
     linksByItemId.set(itemKey, arr);
   }
@@ -356,15 +438,16 @@ const showUvSwitchInitially = Boolean(itemUvImage);
         {catalogueLinks.length > 0 && (
           <div class="pt-0.5 space-y-1.5">
             <p class="text-[10px] uppercase tracking-wider text-cream/55 font-semibold">
-              Katalógový sken
+              Referencia v katalógovom skene
             </p>
             <div class="flex flex-wrap gap-1.5">
               {catalogueLinks.map((lnk: any) => (
                 <a
                   href={lnk.href}
-                  class="text-xs bg-forest-light hover:bg-forest-hover border border-gold/40 text-gold rounded-lg px-2.5 py-1 transition"
+                  class="inline-flex items-center gap-1.5 text-xs bg-forest-light hover:bg-forest-hover border border-gold/45 hover:border-gold text-gold rounded-lg px-2.5 py-1 transition"
                 >
-                  {lnk.label}
+                  <span>{lnk.label}</span>
+                  <span aria-hidden="true">&rarr;</span>
                 </a>
               ))}
             </div>
