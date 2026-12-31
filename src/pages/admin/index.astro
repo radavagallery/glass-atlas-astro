@@ -360,7 +360,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
               <input
                 id="main_photo_file"
                 type="file"
-                accept="image/*"
+                accept="image/*,.heic,.heif"
                 class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest hover:file:bg-gold-hover cursor-pointer"
               />
               <button
@@ -384,7 +384,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
               <input
                 id="uv_photo_file"
                 type="file"
-                accept="image/*"
+                accept="image/*,.heic,.heif"
                 class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-uv file:text-forest hover:opacity-90 cursor-pointer"
               />
               <button
@@ -727,7 +727,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             <input
               id="cat_cover_file"
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               class="text-xs text-cream file:mr-2 file:py-2 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest cursor-pointer max-w-[210px]"
             />
             <button
@@ -865,7 +865,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
                 <input
                   id="page_scan_file"
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.heic,.heif"
                   multiple
                   class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest cursor-pointer"
                 />
@@ -957,7 +957,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
   <!-- Modulový skript pre R2 upload -->
   <script>
-    import { uploadItemPhotos, uploadUvPhotoToR2 } from '../../lib/admin-upload';
+    import { normalizeImageForUpload, uploadItemPhotos, uploadUvPhotoToR2 } from '../../lib/admin-upload';
 
     const TOKEN_STORAGE_KEY = 'ga_admin_upload_token';
     const tokenInput = document.getElementById('admin_upload_token') as HTMLInputElement | null;
@@ -1068,8 +1068,9 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       catalogueSlug: string;
       pageNumber?: string;
     }): Promise<string> {
+      const normalizedFile = await normalizeImageForUpload(params.file);
       const fd = new FormData();
-      fd.append('file', params.file);
+      fd.append('file', normalizedFile);
       fd.append('kind', params.kind);
       fd.append('series', params.series);
       fd.append('catalogueSlug', params.catalogueSlug);
@@ -1094,22 +1095,38 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       return color || 'default';
     }
 
-    fileInput?.addEventListener('change', () => {
+    fileInput?.addEventListener('change', async () => {
       const f = fileInput.files?.[0];
       if (!f) return;
-      showLocalPreview(
-        previewMainImg,
-        previewMainEmpty,
-        URL.createObjectURL(f),
-        previewMainLabel,
-        `Vybraný súbor: ${f.name}`
-      );
+      try {
+        const normalized = await normalizeImageForUpload(f);
+        showLocalPreview(
+          previewMainImg,
+          previewMainEmpty,
+          URL.createObjectURL(normalized),
+          previewMainLabel,
+          `Vybraný súbor: ${normalized.name}`
+        );
+      } catch {
+        showLocalPreview(
+          previewMainImg,
+          previewMainEmpty,
+          URL.createObjectURL(f),
+          previewMainLabel,
+          `Vybraný súbor: ${f.name}`
+        );
+      }
     });
 
-    uvFileInput?.addEventListener('change', () => {
+    uvFileInput?.addEventListener('change', async () => {
       const f = uvFileInput.files?.[0];
       if (!f) return;
-      showLocalPreview(previewUvImg, previewUvEmpty, URL.createObjectURL(f));
+      try {
+        const normalized = await normalizeImageForUpload(f);
+        showLocalPreview(previewUvImg, previewUvEmpty, URL.createObjectURL(normalized));
+      } catch {
+        showLocalPreview(previewUvImg, previewUvEmpty, URL.createObjectURL(f));
+      }
     });
 
     function setFilesOnScanInput(files: File[]) {
@@ -1126,16 +1143,27 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       );
     }
 
-    pageScanFileInput?.addEventListener('change', () => {
+    pageScanFileInput?.addEventListener('change', async () => {
       const files = Array.from(pageScanFileInput.files || []);
       if (!files.length) return;
-      showLocalPreview(
-        previewPageImg,
-        previewPageEmpty,
-        URL.createObjectURL(files[0]),
-        previewPageLabel,
-        files.length > 1 ? `Vybraných ${files.length} skenov` : `Vybraný sken: ${files[0].name}`
-      );
+      try {
+        const normalized = await normalizeImageForUpload(files[0]);
+        showLocalPreview(
+          previewPageImg,
+          previewPageEmpty,
+          URL.createObjectURL(normalized),
+          previewPageLabel,
+          files.length > 1 ? `Vybraných ${files.length} skenov` : `Vybraný sken: ${normalized.name}`
+        );
+      } catch {
+        showLocalPreview(
+          previewPageImg,
+          previewPageEmpty,
+          URL.createObjectURL(files[0]),
+          previewPageLabel,
+          files.length > 1 ? `Vybraných ${files.length} skenov` : `Vybraný sken: ${files[0].name}`
+        );
+      }
     });
 
     pageDropZone?.addEventListener('dragover', (e) => {
@@ -1148,7 +1176,9 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     pageDropZone?.addEventListener('drop', (e) => {
       e.preventDefault();
       pageDropZone.classList.remove('border-gold');
-      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+      const files = Array.from(e.dataTransfer?.files || []).filter(
+        (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name)
+      );
       setFilesOnScanInput(files);
     });
     pageDropZone?.addEventListener('paste', (e) => {
@@ -1312,6 +1342,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       }
 
       uploadPageScanBtn.disabled = true;
+      let usedLocalFallback = false;
 
       try {
         if (files.length === 1) {
@@ -1378,6 +1409,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
                 body: JSON.stringify(payload),
               });
               if (dbRes.ok) {
+                usedLocalFallback = true;
                 const created = await dbRes.json();
                 const createdId = created?.[0]?.id;
                 if (createdId && expectedRaw !== null) {
@@ -1392,7 +1424,11 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
             if (!dbRes.ok) throw new Error(`DB (${dbRes.status}): ${await dbRes.text()}`);
           }
 
-          if (catPageUploadStatus) catPageUploadStatus.textContent = `Nahraných a uložených ${files.length} strán.`;
+          if (catPageUploadStatus) {
+            catPageUploadStatus.textContent = usedLocalFallback
+              ? `Nahraných ${files.length} strán (počet váz uložený len lokálne – doplň stĺpec expected_items_count v Supabase).`
+              : `Nahraných a uložených ${files.length} strán.`;
+          }
           window.dispatchEvent(new CustomEvent('ga:reload-catalogues'));
         }
       } catch (err: any) {
@@ -1407,7 +1443,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     (() => {
       const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
       const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
-      const R2_PUBLIC_BASE_CLIENT = ''; // napr. 'https://pub-xxxx.r2.dev' ak chceš dopĺňať staré názvy súborov
+      const R2_PUBLIC_BASE_CLIENT = '';
       const PAGE_SIZE = 24;
       const CHANGELOG_KEY = 'ga_admin_changelog';
       const EXPECTED_COUNTS_KEY = 'ga_catalogue_page_expected_counts';
@@ -2836,6 +2872,14 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
                 savedPageId = created?.[0]?.id || '';
               }
               saveLocalExpectedCount(savedPageId, expectedRaw);
+              showStatus(
+                catStatusEl,
+                `Strana uložená, ale počet váz (${expectedRaw ?? 0}) sa uložil len lokálne – doplň stĺpec expected_items_count v Supabase.`,
+                true
+              );
+              logChange(editPageId ? 'Upravená strana' : 'Strana katalógu', `Strana ${page_number}`);
+              await loadCataloguesAdmin();
+              return;
             }
           } else if (res.ok && !editPageId) {
             const created = await res.json();
