@@ -1,11 +1,14 @@
 ---
 import Layout from '../../../../layouts/Layout.astro';
 import { loadAllGlassData, buildCatalogues } from '../../../../lib/supabase';
+import { UI_TEXT } from '../../../../lib/i18n';
 
 export const prerender = false;
 
 const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
 const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
+
+type Lang = 'sk' | 'en' | 'cs';
 
 const slugifyLocal = (str: string): string =>
   String(str || '')
@@ -32,25 +35,69 @@ const getSeriesNameLocal = (cat: any): string => {
   return match ? match[1].trim() : title || 'Ostatné';
 };
 
-const pluralizeRocnik = (count: number): string => {
+const pluralizeRocnik = (count: number, lang: Lang): string => {
   const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'edition' : 'editions';
+  if (lang === 'cs') {
+    if (n === 1) return 'ročník';
+    if (n >= 2 && n <= 4) return 'ročníky';
+    return 'ročníků';
+  }
   if (n === 1) return 'ročník';
   if (n >= 2 && n <= 4) return 'ročníky';
   return 'ročníkov';
 };
 
-const pluralizeStrana = (count: number): string => {
+const pluralizeStrana = (count: number, lang: Lang): string => {
   const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'page' : 'pages';
+  if (lang === 'cs') {
+    if (n === 1) return 'strana';
+    if (n >= 2 && n <= 4) return 'strany';
+    return 'stran';
+  }
   if (n === 1) return 'strana';
   if (n >= 2 && n <= 4) return 'strany';
   return 'strán';
 };
 
-const formatRemainingMessage = (missing: number): string => {
+const pluralizeKus = (count: number, lang: Lang): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'item' : 'items';
+  if (lang === 'cs') {
+    if (n === 1) return 'kus';
+    if (n >= 2 && n <= 4) return 'kusy';
+    return 'kusů';
+  }
+  if (n === 1) return 'kus';
+  if (n >= 2 && n <= 4) return 'kusy';
+  return 'kusov';
+};
+
+const formatRemainingMessage = (missing: number, lang: Lang): string => {
   const n = Math.abs(Number(missing) || 0);
+  if (lang === 'en') {
+    return n === 1
+      ? '1 item still needed to complete.'
+      : `${n} items still needed to complete.`;
+  }
+  if (lang === 'cs') {
+    if (n === 1) return 'K dokončení chybí ještě 1 kus.';
+    if (n >= 2 && n <= 4) return `K dokončení chybí ještě ${n} kusy.`;
+    return `K dokončení chybí ještě ${n} kusů.`;
+  }
   if (n === 1) return 'K dokončeniu nám chýba ešte 1 kus.';
   if (n >= 2 && n <= 4) return `K dokončeniu nám chýbajú ešte ${n} kusy.`;
   return `K dokončeniu nám chýba ešte ${n} kusov.`;
+};
+
+const formatStatusMessage = (isComplete: boolean, missing: number, lang: Lang): string => {
+  if (isComplete) {
+    if (lang === 'en') return 'Catalog is complete.';
+    if (lang === 'cs') return 'Katalog je kompletní.';
+    return 'Katalóg je kompletný.';
+  }
+  return formatRemainingMessage(missing, lang);
 };
 
 const { series = '' } = Astro.params;
@@ -221,9 +268,72 @@ const editions = rawEditions.map((cat) => {
     isComplete,
     progressPct,
     missingCount,
-    statusMessage: isComplete ? 'Katalóg je kompletný.' : formatRemainingMessage(missingCount),
+    statusMessage: formatStatusMessage(isComplete, missingCount, 'sk'),
   };
 });
+
+const i18nPayload = {
+  sk: {
+    pageTitle: `${seriesName} – Ročníky katalógov | Glass Atlas`,
+    home: UI_TEXT.sk.home,
+    catalogues: UI_TEXT.sk.periodCatalogs,
+    eyebrow: 'Ročníky a vydania',
+    subtitle: 'Vyber ročník katalógu a otvoríš jeho jednotlivé strany.',
+    countSummary: `${editions.length} ${pluralizeRocnik(editions.length, 'sk')}`,
+    barLabel: 'Ročníky:',
+    noCover: UI_TEXT.sk.noCover,
+    cards: Object.fromEntries(
+      editions.map((cat: any) => [
+        cat._safeSlug,
+        {
+          pages: `${cat.pageCount} ${pluralizeStrana(cat.pageCount, 'sk')}`,
+          progress: `${cat.completedCount}/${cat.totalExpected} ${pluralizeKus(cat.totalExpected, 'sk')}`,
+          status: formatStatusMessage(cat.isComplete, cat.missingCount, 'sk'),
+        },
+      ])
+    ),
+  },
+  en: {
+    pageTitle: `${seriesName} – Catalog Editions | Glass Atlas`,
+    home: UI_TEXT.en.home,
+    catalogues: UI_TEXT.en.periodCatalogs,
+    eyebrow: 'Editions & Releases',
+    subtitle: 'Select a catalog edition to open its individual pages.',
+    countSummary: `${editions.length} ${pluralizeRocnik(editions.length, 'en')}`,
+    barLabel: 'Editions:',
+    noCover: UI_TEXT.en.noCover,
+    cards: Object.fromEntries(
+      editions.map((cat: any) => [
+        cat._safeSlug,
+        {
+          pages: `${cat.pageCount} ${pluralizeStrana(cat.pageCount, 'en')}`,
+          progress: `${cat.completedCount}/${cat.totalExpected} ${pluralizeKus(cat.totalExpected, 'en')}`,
+          status: formatStatusMessage(cat.isComplete, cat.missingCount, 'en'),
+        },
+      ])
+    ),
+  },
+  cs: {
+    pageTitle: `${seriesName} – Ročníky katalogů | Glass Atlas`,
+    home: UI_TEXT.cs.home,
+    catalogues: UI_TEXT.cs.periodCatalogs,
+    eyebrow: 'Ročníky a vydání',
+    subtitle: 'Vyberte ročník katalogu a otevřete jeho jednotlivé stránky.',
+    countSummary: `${editions.length} ${pluralizeRocnik(editions.length, 'cs')}`,
+    barLabel: 'Ročníky:',
+    noCover: UI_TEXT.cs.noCover,
+    cards: Object.fromEntries(
+      editions.map((cat: any) => [
+        cat._safeSlug,
+        {
+          pages: `${cat.pageCount} ${pluralizeStrana(cat.pageCount, 'cs')}`,
+          progress: `${cat.completedCount}/${cat.totalExpected} ${pluralizeKus(cat.totalExpected, 'cs')}`,
+          status: formatStatusMessage(cat.isComplete, cat.missingCount, 'cs'),
+        },
+      ])
+    ),
+  },
+};
 
 const gridColsClass =
   editions.length <= 2
@@ -234,31 +344,35 @@ const gridColsClass =
 ---
 
 <Layout title={`${seriesName} – Ročníky katalógov | Glass Atlas`}>
-  <section class="fade-in space-y-5">
+  <section
+    id="seriesEditionsRoot"
+    data-i18n-payload={JSON.stringify(i18nPayload)}
+    class="fade-in space-y-5"
+  >
     <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
-      <a href="/" class="hover:text-gold transition">Domov</a>
+      <a href="/" data-ser-i18n="home" class="hover:text-gold transition">{UI_TEXT.sk.home}</a>
       <span>/</span>
-      <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
+      <a href="/katalogy/" data-ser-i18n="catalogues" class="hover:text-gold transition">{UI_TEXT.sk.periodCatalogs}</a>
       <span>/</span>
       <span class="text-gold font-semibold">{seriesName}</span>
     </nav>
 
     <div class="border-b border-forest-light pb-4 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-gold text-xs uppercase tracking-widest font-semibold">Ročníky a vydania</p>
+        <p data-ser-i18n="eyebrow" class="text-gold text-xs uppercase tracking-widest font-semibold">Ročníky a vydania</p>
         <h1 class="font-display text-3xl sm:text-4xl text-cream mt-0.5">{seriesName}</h1>
-        <p class="text-xs text-cream/60 mt-1">
+        <p data-ser-i18n="subtitle" class="text-xs text-cream/60 mt-1">
           Vyber ročník katalógu a otvoríš jeho jednotlivé strany.
         </p>
       </div>
-      <p class="text-xs text-cream/60">
-        {editions.length} {pluralizeRocnik(editions.length)}
+      <p id="seriesCountSummary" class="text-xs text-cream/60">
+        {editions.length} {pluralizeRocnik(editions.length, 'sk')}
       </p>
     </div>
 
     {editions.length > 1 && (
       <div class="bg-forest-light/35 border border-forest-hover rounded-2xl px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
-        <span class="text-[10px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
+        <span data-ser-i18n="barLabel" class="text-[10px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
           Ročníky:
         </span>
         {editions.map((cat: any) => (
@@ -289,9 +403,10 @@ const gridColsClass =
               />
             ) : null}
             <div
+              data-ser-i18n="noCover"
               class={`${cat.coverUrl ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-[10px] text-cream/40`}
             >
-              Bez obálky
+              {UI_TEXT.sk.noCover}
             </div>
           </div>
 
@@ -301,8 +416,8 @@ const gridColsClass =
                 <h2 class="font-display text-sm text-gold group-hover:text-gold-hover truncate transition">
                   {cat.year ? `${seriesName} ${cat.year}` : cat.title}
                 </h2>
-                <p class="text-[10px] text-cream/60 truncate">
-                  {cat.pageCount} {pluralizeStrana(cat.pageCount)}
+                <p data-ser-card-pages={cat._safeSlug} class="text-[10px] text-cream/60 truncate">
+                  {cat.pageCount} {pluralizeStrana(cat.pageCount, 'sk')}
                 </p>
               </div>
               <span class="text-gold/80 group-hover:translate-x-0.5 transition-transform text-xs shrink-0">
@@ -313,8 +428,11 @@ const gridColsClass =
             {cat.totalExpected > 0 && (
               <div class="space-y-1.5 pt-1 border-t border-forest-hover/60">
                 <div class="flex items-center justify-between gap-2 text-[10px] font-semibold">
-                  <span class={cat.isComplete ? 'text-emerald-300' : 'text-gold/90'}>
-                    {cat.completedCount}/{cat.totalExpected} kusov
+                  <span
+                    data-ser-card-progress={cat._safeSlug}
+                    class={cat.isComplete ? 'text-emerald-300' : 'text-gold/90'}
+                  >
+                    {cat.completedCount}/{cat.totalExpected} {pluralizeKus(cat.totalExpected, 'sk')}
                   </span>
                   <span class="text-cream/55">{cat.progressPct}%</span>
                 </div>
@@ -325,6 +443,7 @@ const gridColsClass =
                   />
                 </div>
                 <p
+                  data-ser-card-status={cat._safeSlug}
                   class={`text-[10px] leading-snug ${
                     cat.isComplete ? 'text-emerald-200/90' : 'text-cream/65'
                   }`}
@@ -338,4 +457,75 @@ const gridColsClass =
       ))}
     </div>
   </section>
+
+  <script is:inline>
+    (() => {
+      const root = document.getElementById('seriesEditionsRoot');
+      if (!root) return;
+
+      let dict = null;
+      try {
+        dict = JSON.parse(root.dataset.i18nPayload || 'null');
+      } catch {
+        dict = null;
+      }
+      if (!dict) return;
+
+      const resolveLang = (override) => {
+        if (override === 'en' || override === 'cs' || override === 'sk') return override;
+        try {
+          const saved = localStorage.getItem('ga_lang');
+          if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+        } catch {}
+        const htmlLang = document.documentElement.lang;
+        return htmlLang === 'en' || htmlLang === 'cs' ? htmlLang : 'sk';
+      };
+
+      const applyLang = (override) => {
+        const lang = resolveLang(override);
+        const pack = dict[lang] || dict.sk;
+        if (!pack) return;
+
+        document.title = pack.pageTitle || document.title;
+
+        root.querySelectorAll('[data-ser-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-ser-i18n');
+          if (key && typeof pack[key] === 'string') {
+            el.textContent = pack[key];
+          }
+        });
+
+        const summaryEl = document.getElementById('seriesCountSummary');
+        if (summaryEl && typeof pack.countSummary === 'string') {
+          summaryEl.textContent = pack.countSummary;
+        }
+
+        if (pack.cards) {
+          root.querySelectorAll('[data-ser-card-pages]').forEach((el) => {
+            const slug = el.getAttribute('data-ser-card-pages');
+            const val = slug && pack.cards[slug]?.pages;
+            if (typeof val === 'string') el.textContent = val;
+          });
+
+          root.querySelectorAll('[data-ser-card-progress]').forEach((el) => {
+            const slug = el.getAttribute('data-ser-card-progress');
+            const val = slug && pack.cards[slug]?.progress;
+            if (typeof val === 'string') el.textContent = val;
+          });
+
+          root.querySelectorAll('[data-ser-card-status]').forEach((el) => {
+            const slug = el.getAttribute('data-ser-card-status');
+            const val = slug && pack.cards[slug]?.status;
+            if (typeof val === 'string') el.textContent = val;
+          });
+        }
+      };
+
+      window.addEventListener('ga:langchange', (e) => {
+        applyLang(e?.detail?.lang);
+      });
+
+      applyLang();
+    })();
+  </script>
 </Layout>

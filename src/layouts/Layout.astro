@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { UI_TEXT } from '../lib/i18n';
 
 interface Props {
   title?: string;
@@ -87,7 +88,7 @@ const {
             id="headerSearchInput"
             type="search"
             autocomplete="off"
-            placeholder="Hľadať autora, vzor, skláreň..."
+            placeholder={UI_TEXT.sk.searchPlaceholder}
             data-i18n-placeholder="searchPlaceholder"
             aria-label="Hľadať v katalógu"
             aria-expanded="false"
@@ -141,7 +142,7 @@ const {
             data-i18n="navMyPhoto"
             class="hidden md:inline-flex items-center gap-1.5 bg-forest-light hover:bg-forest-hover text-gold border border-gold/40 hover:border-gold text-xs sm:text-sm font-medium px-3.5 py-2 rounded-full transition"
           >
-            Moja fotka
+            {UI_TEXT.sk.myPhoto}
           </a>
 
           <!-- Prepínač jazykov SK / EN / CS -->
@@ -161,46 +162,48 @@ const {
     <footer class="border-t border-forest-light py-6 mt-auto">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/60">
         <p>
-          © {new Date().getFullYear()} Glass Atlas — <span data-i18n="footerTagline">Informačný a porovnávací archív československého skla.</span>
+          © {new Date().getFullYear()} Glass Atlas — <span data-i18n="footerTagline">{UI_TEXT.sk.footerNote}</span>
         </p>
         <div class="flex items-center gap-4">
-          <a href="/#katalog" data-i18n="footerCatalog" class="hover:text-gold transition">Katalóg</a>
-          <a href="/katalogy/" data-i18n="footerVintageCatalogs" class="hover:text-gold transition">Dobové katalógy</a>
-          <a href="/dizajneri/" data-i18n="footerDesigners" class="hover:text-gold transition">Dizajnéri</a>
+          <a href="/#katalog" data-i18n="footerCatalog" class="hover:text-gold transition">{UI_TEXT.sk.catalog}</a>
+          <a href="/katalogy/" data-i18n="footerVintageCatalogs" class="hover:text-gold transition">{UI_TEXT.sk.periodCatalogs}</a>
+          <a href="/dizajneri/" data-i18n="footerDesigners" class="hover:text-gold transition">{UI_TEXT.sk.designers}</a>
         </div>
       </div>
     </footer>
 
-    <script is:inline>
+    <script is:inline define:vars={{ uiTextJson: JSON.stringify(UI_TEXT) }}>
       (() => {
+        const UI_DICT = JSON.parse(uiTextJson);
+
         const TRANSLATIONS = {
           sk: {
-            searchPlaceholder: 'Hľadať autora, vzor, skláreň, farbu...',
-            navMyPhoto: 'Moja fotka',
-            footerTagline: 'Informačný a porovnávací archív československého skla.',
-            footerCatalog: 'Katalóg',
-            footerVintageCatalogs: 'Dobové katalógy',
-            footerDesigners: 'Dizajnéri',
+            searchPlaceholder: UI_DICT.sk.searchPlaceholder,
+            navMyPhoto: UI_DICT.sk.myPhoto,
+            footerTagline: UI_DICT.sk.footerNote,
+            footerCatalog: UI_DICT.sk.catalog,
+            footerVintageCatalogs: UI_DICT.sk.periodCatalogs,
+            footerDesigners: UI_DICT.sk.designers,
             heroEyebrow: 'Glass Atlas — Katalóg československého skla',
             heroTitleHtml: 'Československé<br />autorské sklo',
             heroDesc:
               'Všeobecný porovnávací archív tvarov, rozmerov, vzorov a sklární. Over si, čo máš doma – vyfiltruj podľa dekády, výšky či UV reakcie a porovnaj si vlastnú fotku priamo na stránke.',
             ctaBrowse: 'Prehliadať katalóg',
-            ctaCatalogs: 'Dobové katalógy',
-            ctaDesigners: 'Dizajnéri',
+            ctaCatalogs: UI_DICT.sk.periodCatalogs,
+            ctaDesigners: UI_DICT.sk.designers,
             statModels: 'modelov',
             statGlassworks: 'sklární',
             statUv: 'UV reaktívnych',
             featuredLabel: 'Ukážkový model z katalógu',
-            patternPrefix: 'Vzor',
-            yearPrefix: 'Rok',
-            colorPrefix: 'Farba',
-            heightPrefix: 'Výška',
-            dimensionsPrefix: 'Rozmery',
-            seriesPrefix: 'Séria',
-            uvReactiveLabel: 'UV reaktívne sklo',
-            backToCatalog: '← Späť na katalóg',
-            detailBtn: 'Detail >',
+            patternPrefix: UI_DICT.sk.pattern,
+            yearPrefix: UI_DICT.sk.year,
+            colorPrefix: UI_DICT.sk.color,
+            heightPrefix: UI_DICT.sk.height,
+            dimensionsPrefix: UI_DICT.sk.dimensions,
+            seriesPrefix: UI_DICT.sk.series,
+            uvReactiveLabel: UI_DICT.sk.uvReactive,
+            backToCatalog: UI_DICT.sk.backToCatalog,
+            detailBtn: UI_DICT.sk.detail,
             searchResultsTitle: 'Výsledky',
             searchLoading: 'Načítavam index...',
             searchNoResults: 'Žiadne výsledky',
@@ -210,32 +213,32 @@ const {
             searchColGw: 'Skláreň',
           },
           en: {
-            searchPlaceholder: 'Search designer, pattern, glassworks, color...',
-            navMyPhoto: 'My photo',
-            footerTagline: 'Reference and comparison archive of Czechoslovak glass.',
-            footerCatalog: 'Catalog',
-            footerVintageCatalogs: 'Vintage catalogs',
-            footerDesigners: 'Designers',
+            searchPlaceholder: UI_DICT.en.searchPlaceholder,
+            navMyPhoto: UI_DICT.en.myPhoto,
+            footerTagline: UI_DICT.en.footerNote,
+            footerCatalog: UI_DICT.en.catalog,
+            footerVintageCatalogs: UI_DICT.en.periodCatalogs,
+            footerDesigners: UI_DICT.en.designers,
             heroEyebrow: 'Glass Atlas — Czechoslovak Glass Catalog',
             heroTitleHtml: 'Czechoslovak<br />art glass',
             heroDesc:
               'A comparative archive of shapes, dimensions, patterns, and glassworks. Check what you have at home – filter by decade, height, or UV reaction and compare your own photo directly on the site.',
             ctaBrowse: 'Browse catalog',
-            ctaCatalogs: 'Vintage catalogs',
-            ctaDesigners: 'Designers',
+            ctaCatalogs: UI_DICT.en.periodCatalogs,
+            ctaDesigners: UI_DICT.en.designers,
             statModels: 'models',
             statGlassworks: 'glassworks',
             statUv: 'UV reactive',
             featuredLabel: 'Featured catalog model',
-            patternPrefix: 'Pattern',
-            yearPrefix: 'Year',
-            colorPrefix: 'Color',
-            heightPrefix: 'Height',
-            dimensionsPrefix: 'Dimensions',
-            seriesPrefix: 'Series',
-            uvReactiveLabel: 'UV reactive glass',
-            backToCatalog: '← Back to catalog',
-            detailBtn: 'Detail >',
+            patternPrefix: UI_DICT.en.pattern,
+            yearPrefix: UI_DICT.en.year,
+            colorPrefix: UI_DICT.en.color,
+            heightPrefix: UI_DICT.en.height,
+            dimensionsPrefix: UI_DICT.en.dimensions,
+            seriesPrefix: UI_DICT.en.series,
+            uvReactiveLabel: UI_DICT.en.uvReactive,
+            backToCatalog: UI_DICT.en.backToCatalog,
+            detailBtn: UI_DICT.en.detail,
             searchResultsTitle: 'Results',
             searchLoading: 'Loading index...',
             searchNoResults: 'No results',
@@ -245,32 +248,32 @@ const {
             searchColGw: 'Glassworks',
           },
           cs: {
-            searchPlaceholder: 'Hledat autora, vzor, sklárnu, barvu...',
-            navMyPhoto: 'Moje fotka',
-            footerTagline: 'Informační a srovnávací archiv československého skla.',
-            footerCatalog: 'Katalog',
-            footerVintageCatalogs: 'Dobové katalogy',
-            footerDesigners: 'Designéři',
+            searchPlaceholder: UI_DICT.cs.searchPlaceholder,
+            navMyPhoto: UI_DICT.cs.myPhoto,
+            footerTagline: UI_DICT.cs.footerNote,
+            footerCatalog: UI_DICT.cs.catalog,
+            footerVintageCatalogs: UI_DICT.cs.periodCatalogs,
+            footerDesigners: UI_DICT.cs.designers,
             heroEyebrow: 'Glass Atlas — Katalog československého skla',
             heroTitleHtml: 'Československé<br />autorské sklo',
             heroDesc:
               'Obecný srovnávací archiv tvarů, rozměrů, vzorů a skláren. Ověř si, co máš doma – vyfiltruj podle dekády, výšky či UV reakce a porovnej si vlastní fotku přímo na stránce.',
             ctaBrowse: 'Prohlížet katalog',
-            ctaCatalogs: 'Dobové katalogy',
-            ctaDesigners: 'Designéři',
+            ctaCatalogs: UI_DICT.cs.periodCatalogs,
+            ctaDesigners: UI_DICT.cs.designers,
             statModels: 'modelů',
             statGlassworks: 'skláren',
             statUv: 'UV reaktivních',
             featuredLabel: 'Ukázkový model z katalogu',
-            patternPrefix: 'Vzor',
-            yearPrefix: 'Rok',
-            colorPrefix: 'Barva',
-            heightPrefix: 'Výška',
-            dimensionsPrefix: 'Rozměry',
-            seriesPrefix: 'Série',
-            uvReactiveLabel: 'UV reaktivní sklo',
-            backToCatalog: '← Zpět na katalog',
-            detailBtn: 'Detail >',
+            patternPrefix: UI_DICT.cs.pattern,
+            yearPrefix: UI_DICT.cs.year,
+            colorPrefix: UI_DICT.cs.color,
+            heightPrefix: UI_DICT.cs.height,
+            dimensionsPrefix: UI_DICT.cs.dimensions,
+            seriesPrefix: UI_DICT.cs.series,
+            uvReactiveLabel: UI_DICT.cs.uvReactive,
+            backToCatalog: UI_DICT.cs.backToCatalog,
+            detailBtn: UI_DICT.cs.detail,
             searchResultsTitle: 'Výsledky',
             searchLoading: 'Načítám index...',
             searchNoResults: 'Žádné výsledky',
@@ -412,7 +415,11 @@ const {
 
           document.querySelectorAll('.item-note').forEach((el) => {
             const target = el.getAttribute(`data-note-${code}`) || '';
-            const fallback = el.getAttribute('data-note-sk') || el.getAttribute('data-note-en') || el.getAttribute('data-note-cs') || '';
+            const fallback =
+              el.getAttribute('data-note-sk') ||
+              el.getAttribute('data-note-en') ||
+              el.getAttribute('data-note-cs') ||
+              '';
             el.textContent = target || fallback;
           });
 

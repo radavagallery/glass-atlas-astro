@@ -1,11 +1,14 @@
 ---
 import Layout from '../../../../../layouts/Layout.astro';
 import { loadAllGlassData, buildCatalogues } from '../../../../../lib/supabase';
+import { UI_TEXT } from '../../../../../lib/i18n';
 
 export const prerender = false;
 
 const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
 const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
+
+type Lang = 'sk' | 'en' | 'cs';
 
 const slugifyLocal = (str: string): string =>
   String(str || '')
@@ -32,11 +35,36 @@ const getSeriesNameLocal = (cat: any): string => {
   return match ? match[1].trim() : title || 'Ostatné';
 };
 
-const pluralizeStrana = (count: number): string => {
+const pluralizeStrana = (count: number, lang: Lang): string => {
   const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'page' : 'pages';
+  if (lang === 'cs') {
+    if (n === 1) return 'strana';
+    if (n >= 2 && n <= 4) return 'strany';
+    return 'stran';
+  }
   if (n === 1) return 'strana';
   if (n >= 2 && n <= 4) return 'strany';
   return 'strán';
+};
+
+const pluralizeVaza = (count: number, lang: Lang): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'vase' : 'vases';
+  if (lang === 'cs') {
+    if (n === 1) return 'váza';
+    if (n >= 2 && n <= 4) return 'vázy';
+    return 'váz';
+  }
+  if (n === 1) return 'váza';
+  if (n >= 2 && n <= 4) return 'vázy';
+  return 'váz';
+};
+
+const formatPageLabel = (pageNum: any, lang: Lang): string => {
+  if (lang === 'en') return `Page ${pageNum}`;
+  if (lang === 'cs') return `Strana ${pageNum}`;
+  return `Strana ${pageNum}`;
 };
 
 const { series = '', slug = '' } = Astro.params;
@@ -200,6 +228,48 @@ const pagesWithSlugs = rawPages.map((page: any, index: number) => {
 const totalWithPhoto = pagesWithSlugs.reduce((sum, p) => sum + p.withPhotoCount, 0);
 const totalDenom = pagesWithSlugs.reduce((sum, p) => sum + p.denom, 0);
 
+const i18nPayload = {
+  sk: {
+    pageTitle: `${editionLabel} – Glass Atlas`,
+    home: UI_TEXT.sk.home,
+    catalogues: UI_TEXT.sk.periodCatalogs,
+    pagesLabel: 'Strany:',
+    noScan: 'Bez skenu',
+    empty: 'Tento katalóg zatiaľ nemá pridané žiadne strany.',
+    pagesCount: `${pagesWithSlugs.length} ${pluralizeStrana(pagesWithSlugs.length, 'sk')}`,
+    vasesCount: `${totalWithPhoto}/${totalDenom} ${pluralizeVaza(totalDenom, 'sk')}`,
+    titles: Object.fromEntries(
+      pagesWithSlugs.map((p) => [p.pageSlug, formatPageLabel(p.pageNum, 'sk')])
+    ),
+  },
+  en: {
+    pageTitle: `${editionLabel} – Glass Atlas`,
+    home: UI_TEXT.en.home,
+    catalogues: UI_TEXT.en.periodCatalogs,
+    pagesLabel: 'Pages:',
+    noScan: 'No scan',
+    empty: 'This catalog has no pages added yet.',
+    pagesCount: `${pagesWithSlugs.length} ${pluralizeStrana(pagesWithSlugs.length, 'en')}`,
+    vasesCount: `${totalWithPhoto}/${totalDenom} ${pluralizeVaza(totalDenom, 'en')}`,
+    titles: Object.fromEntries(
+      pagesWithSlugs.map((p) => [p.pageSlug, formatPageLabel(p.pageNum, 'en')])
+    ),
+  },
+  cs: {
+    pageTitle: `${editionLabel} – Glass Atlas`,
+    home: UI_TEXT.cs.home,
+    catalogues: UI_TEXT.cs.periodCatalogs,
+    pagesLabel: 'Strany:',
+    noScan: 'Bez skenu',
+    empty: 'Tento katalog zatím nemá přidány žádné stránky.',
+    pagesCount: `${pagesWithSlugs.length} ${pluralizeStrana(pagesWithSlugs.length, 'cs')}`,
+    vasesCount: `${totalWithPhoto}/${totalDenom} ${pluralizeVaza(totalDenom, 'cs')}`,
+    titles: Object.fromEntries(
+      pagesWithSlugs.map((p) => [p.pageSlug, formatPageLabel(p.pageNum, 'cs')])
+    ),
+  },
+};
+
 const gridColsClass =
   pagesWithSlugs.length <= 4
     ? 'grid-cols-2 sm:grid-cols-4 gap-3'
@@ -207,11 +277,15 @@ const gridColsClass =
 ---
 
 <Layout title={`${editionLabel} – Glass Atlas`}>
-  <section class="fade-in space-y-5">
+  <section
+    id="editionPagesRoot"
+    data-i18n-payload={JSON.stringify(i18nPayload)}
+    class="fade-in space-y-5"
+  >
     <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
-      <a href="/" class="hover:text-gold transition">Domov</a>
+      <a href="/" data-ed-i18n="home" class="hover:text-gold transition">{UI_TEXT.sk.home}</a>
       <span>/</span>
-      <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
+      <a href="/katalogy/" data-ed-i18n="catalogues" class="hover:text-gold transition">{UI_TEXT.sk.periodCatalogs}</a>
       <span>/</span>
       <a href={`/katalogy/skupina/${series}/`} class="hover:text-gold transition">{seriesName}</a>
       <span>/</span>
@@ -224,10 +298,15 @@ const gridColsClass =
         <h1 class="font-display text-3xl sm:text-4xl text-cream mt-0.5">{editionLabel}</h1>
       </div>
       <div class="text-xs text-cream/60 flex items-center gap-2.5">
-        <span>{pagesWithSlugs.length} {pluralizeStrana(pagesWithSlugs.length)}</span>
+        <span id="editionPagesCount">
+          {pagesWithSlugs.length} {pluralizeStrana(pagesWithSlugs.length, 'sk')}
+        </span>
         {totalDenom > 0 && (
-          <span class="px-2.5 py-0.5 rounded-full bg-forest-light/70 border border-forest-hover text-gold font-semibold">
-            {totalWithPhoto}/{totalDenom} váz
+          <span
+            id="editionVasesCount"
+            class="px-2.5 py-0.5 rounded-full bg-forest-light/70 border border-forest-hover text-gold font-semibold"
+          >
+            {totalWithPhoto}/{totalDenom} {pluralizeVaza(totalDenom, 'sk')}
           </span>
         )}
       </div>
@@ -235,7 +314,7 @@ const gridColsClass =
 
     {pagesWithSlugs.length > 1 && (
       <div class="bg-forest-light/35 border border-forest-hover rounded-2xl px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
-        <span class="text-[10px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
+        <span data-ed-i18n="pagesLabel" class="text-[10px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
           Strany:
         </span>
         {pagesWithSlugs.map(({ pageNum, href, isComplete, denom }) => (
@@ -254,12 +333,12 @@ const gridColsClass =
     )}
 
     {pagesWithSlugs.length === 0 ? (
-      <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-5 text-sm text-cream/70">
+      <div data-ed-i18n="empty" class="bg-forest-light/45 border border-forest-hover rounded-2xl p-5 text-sm text-cream/70">
         Tento katalóg zatiaľ nemá pridané žiadne strany.
       </div>
     ) : (
       <div class={`grid ${gridColsClass}`}>
-        {pagesWithSlugs.map(({ pageNum, href, imgUrl, withPhotoCount, denom, isComplete }) => (
+        {pagesWithSlugs.map(({ pageNum, pageSlug, href, imgUrl, withPhotoCount, denom, isComplete }) => (
           <a
             href={href}
             class="group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-xl overflow-hidden flex flex-col shadow-sm transition"
@@ -275,6 +354,7 @@ const gridColsClass =
                 />
               ) : null}
               <div
+                data-ed-i18n="noScan"
                 class={`${imgUrl ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-[10px] text-cream/40`}
               >
                 Bez skenu
@@ -282,7 +362,7 @@ const gridColsClass =
             </div>
 
             <div class="px-2.5 py-2 flex items-center justify-between gap-1.5">
-              <h2 class="font-display text-sm text-gold group-hover:text-gold-hover truncate">
+              <h2 data-ed-page-title={pageSlug} class="font-display text-sm text-gold group-hover:text-gold-hover truncate">
                 Strana {pageNum}
               </h2>
               {denom > 0 && (
@@ -302,4 +382,68 @@ const gridColsClass =
       </div>
     )}
   </section>
+
+  <script is:inline>
+    (() => {
+      const root = document.getElementById('editionPagesRoot');
+      if (!root) return;
+
+      let dict = null;
+      try {
+        dict = JSON.parse(root.dataset.i18nPayload || 'null');
+      } catch {
+        dict = null;
+      }
+      if (!dict) return;
+
+      const resolveLang = (override) => {
+        if (override === 'en' || override === 'cs' || override === 'sk') return override;
+        try {
+          const saved = localStorage.getItem('ga_lang');
+          if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+        } catch {}
+        const htmlLang = document.documentElement.lang;
+        return htmlLang === 'en' || htmlLang === 'cs' ? htmlLang : 'sk';
+      };
+
+      const applyLang = (override) => {
+        const lang = resolveLang(override);
+        const pack = dict[lang] || dict.sk;
+        if (!pack) return;
+
+        document.title = pack.pageTitle || document.title;
+
+        root.querySelectorAll('[data-ed-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-ed-i18n');
+          if (key && typeof pack[key] === 'string') {
+            el.textContent = pack[key];
+          }
+        });
+
+        const pagesEl = document.getElementById('editionPagesCount');
+        if (pagesEl && typeof pack.pagesCount === 'string') {
+          pagesEl.textContent = pack.pagesCount;
+        }
+
+        const vasesEl = document.getElementById('editionVasesCount');
+        if (vasesEl && typeof pack.vasesCount === 'string') {
+          vasesEl.textContent = pack.vasesCount;
+        }
+
+        if (pack.titles) {
+          root.querySelectorAll('[data-ed-page-title]').forEach((el) => {
+            const slug = el.getAttribute('data-ed-page-title');
+            const val = slug && pack.titles[slug];
+            if (typeof val === 'string') el.textContent = val;
+          });
+        }
+      };
+
+      window.addEventListener('ga:langchange', (e) => {
+        applyLang(e?.detail?.lang);
+      });
+
+      applyLang();
+    })();
+  </script>
 </Layout>

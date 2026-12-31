@@ -1,11 +1,14 @@
 ---
 import Layout from '../../../../../layouts/Layout.astro';
 import { loadAllGlassData, buildCatalogues } from '../../../../../lib/supabase';
+import { UI_TEXT } from '../../../../../lib/i18n';
 
 export const prerender = false;
 
 const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
 const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
+
+type Lang = 'sk' | 'en' | 'cs';
 
 const slugifyLocal = (str: string): string =>
   String(str || '')
@@ -32,8 +35,47 @@ const getSeriesNameLocal = (cat: any): string => {
   return match ? match[1].trim() : title || 'Ostatné';
 };
 
-const formatMissingMessage = (count: number): string => {
+const formatPageLabel = (num: number | string, lang: Lang): string => {
+  if (lang === 'en') return `Page ${num}`;
+  return `Strana ${num}`;
+};
+
+const pluralizeVaza = (count: number, lang: Lang): string => {
   const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'vase' : 'vases';
+  if (lang === 'cs') {
+    if (n === 1) return 'váza';
+    if (n >= 2 && n <= 4) return 'vázy';
+    return 'váz';
+  }
+  if (n === 1) return 'váza';
+  if (n >= 2 && n <= 4) return 'vázy';
+  return 'váz';
+};
+
+const pluralizePolozka = (count: number, lang: Lang): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'item' : 'items';
+  if (lang === 'cs') {
+    if (n === 1) return 'položka';
+    if (n >= 2 && n <= 4) return 'položky';
+    return 'položek';
+  }
+  if (n === 1) return 'položka';
+  if (n >= 2 && n <= 4) return 'položky';
+  return 'položiek';
+};
+
+const formatMissingMessage = (count: number, lang: Lang): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') {
+    return n === 1 ? '1 vase still missing for full completion.' : `${n} vases still missing for full completion.`;
+  }
+  if (lang === 'cs') {
+    if (n === 1) return 'Chybí ještě 1 váza do plného stavu.';
+    if (n >= 2 && n <= 4) return `Chybí ještě ${n} vázy do plného stavu.`;
+    return `Chybí ještě ${n} váz do plného stavu.`;
+  }
   if (n === 1) return 'Chýba ešte 1 váza do plného stavu.';
   if (n >= 2 && n <= 4) return `Chýbajú ešte ${n} vázy do plného stavu.`;
   return `Chýba ešte ${n} váz do plného stavu.`;
@@ -309,6 +351,93 @@ const initialPagePayload = {
   expectedCount: expectedRaw,
   entries,
 };
+
+const i18nPayload = {
+  sk: {
+    pageTitle: `${editionLabel} – Strana ${pageNum} | Glass Atlas`,
+    home: UI_TEXT.sk.home,
+    catalogues: UI_TEXT.sk.periodCatalogs,
+    pagePrefix: 'Strana',
+    prevPage: prevPage ? `← Strana ${prevPage.pageNum}` : '',
+    nextPage: nextPage ? `Strana ${nextPage.pageNum} →` : '',
+    switcherLabel: 'Skeny katalógu:',
+    bannerComplete: 'Ďakujeme za pomoc s katalogizáciou tejto strany.',
+    bannerIncomplete: 'Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.',
+    completionLabel: 'Kompletácia strany',
+    completionCompleteSub: 'Všetky očakávané pozície majú fotku.',
+    scanHeading: 'Archívny sken',
+    zoomScan: 'Zväčšiť sken ⤢',
+    noScan: 'Bez skenu strany',
+    openPagePrefix: 'Otvoriť stranu',
+    kartotekaEyebrow: 'Kartotéka',
+    kartotekaHeading: 'Priradené vázy na strane',
+    loadingNotice: 'Načítavam údaje zo Supabase…',
+    emptyPage: 'Na tejto strane zatiaľ nie sú priradené vázy.',
+    goCatalog: 'Prejsť do katalógu →',
+    freeSlotTitle: 'Voľná pozícia',
+    freeSlotDesc: 'Zatiaľ nepriradený kus zo strany.',
+    patternLabel: UI_TEXT.sk.pattern,
+    noThumb: 'Bez',
+    detailLink: 'Detail',
+    closeLightbox: 'Zavrieť (Esc)',
+  },
+  en: {
+    pageTitle: `${editionLabel} – Page ${pageNum} | Glass Atlas`,
+    home: UI_TEXT.en.home,
+    catalogues: UI_TEXT.en.periodCatalogs,
+    pagePrefix: 'Page',
+    prevPage: prevPage ? `← Page ${prevPage.pageNum}` : '',
+    nextPage: nextPage ? `Page ${nextPage.pageNum} →` : '',
+    switcherLabel: 'Catalog scans:',
+    bannerComplete: 'Thank you for helping catalog this page.',
+    bannerIncomplete: 'Help us catalog this page and your vase will get its own spot here.',
+    completionLabel: 'Page completion',
+    completionCompleteSub: 'All expected positions have a photo.',
+    scanHeading: 'Archive scan',
+    zoomScan: 'Zoom scan ⤢',
+    noScan: 'No page scan',
+    openPagePrefix: 'Open page',
+    kartotekaEyebrow: 'Index',
+    kartotekaHeading: 'Vases assigned to page',
+    loadingNotice: 'Loading data from Supabase…',
+    emptyPage: 'No vases have been assigned to this page yet.',
+    goCatalog: 'Go to catalog →',
+    freeSlotTitle: 'Open slot',
+    freeSlotDesc: 'Item from this page not assigned yet.',
+    patternLabel: UI_TEXT.en.pattern,
+    noThumb: 'None',
+    detailLink: 'Detail',
+    closeLightbox: 'Close (Esc)',
+  },
+  cs: {
+    pageTitle: `${editionLabel} – Strana ${pageNum} | Glass Atlas`,
+    home: UI_TEXT.cs.home,
+    catalogues: UI_TEXT.cs.periodCatalogs,
+    pagePrefix: 'Strana',
+    prevPage: prevPage ? `← Strana ${prevPage.pageNum}` : '',
+    nextPage: nextPage ? `Strana ${nextPage.pageNum} →` : '',
+    switcherLabel: 'Skeny katalogu:',
+    bannerComplete: 'Děkujeme za pomoc s katalogizací této stránky.',
+    bannerIncomplete: 'Pomozte nám s katalogizací a vaše váza dostane své vlastní místo na stránce.',
+    completionLabel: 'Kompletace stránky',
+    completionCompleteSub: 'Všechny očekávané pozice mají fotku.',
+    scanHeading: 'Archivní sken',
+    zoomScan: 'Zvětšit sken ⤢',
+    noScan: 'Bez skenu stránky',
+    openPagePrefix: 'Otevřít stranu',
+    kartotekaEyebrow: 'Kartotéka',
+    kartotekaHeading: 'Přiřazené vázy na stránce',
+    loadingNotice: 'Načítám data ze Supabase…',
+    emptyPage: 'Na této stránce zatím nejsou přiřazeny žádné vázy.',
+    goCatalog: 'Přejít do katalogu →',
+    freeSlotTitle: 'Volná pozice',
+    freeSlotDesc: 'Zatím nepřiřazený kus ze stránky.',
+    patternLabel: UI_TEXT.cs.pattern,
+    noThumb: 'Bez',
+    detailLink: 'Detail',
+    closeLightbox: 'Zavřít (Esc)',
+  },
+};
 ---
 
 <Layout title={`${editionLabel} – Strana ${pageNum} | Glass Atlas`}>
@@ -320,14 +449,15 @@ const initialPagePayload = {
     data-initial-index={initialScanIdx}
     data-edition={editionLabel}
     data-initial-payload={JSON.stringify(initialPagePayload)}
+    data-i18n-payload={JSON.stringify(i18nPayload)}
     class="fade-in space-y-6"
   >
     <!-- Breadcrumb + navigácia medzi stranami -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
-        <a href="/" class="hover:text-gold transition">Domov</a>
+        <a href="/" data-pg-i18n="home" class="hover:text-gold transition">{UI_TEXT.sk.home}</a>
         <span>/</span>
-        <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
+        <a href="/katalogy/" data-pg-i18n="catalogues" class="hover:text-gold transition">{UI_TEXT.sk.periodCatalogs}</a>
         <span>/</span>
         <a href={`/katalogy/skupina/${series}/`} class="hover:text-gold transition">{seriesName}</a>
         <span>/</span>
@@ -335,12 +465,13 @@ const initialPagePayload = {
           {editionLabel}
         </a>
         <span>/</span>
-        <span id="breadcrumbPageLabel" class="text-gold font-semibold">Strana {pageNum}</span>
+        <span id="breadcrumbPageLabel" class="text-gold font-semibold">{formatPageLabel(pageNum, 'sk')}</span>
       </nav>
 
       <div class="flex items-center gap-2 text-xs">
         {prevPage ? (
           <a
+            id="prevPageNavLink"
             href={prevPage.href}
             class="px-3 py-1.5 rounded-full bg-forest-light/70 border border-forest-hover hover:border-gold/60 text-cream/85 hover:text-gold transition"
           >
@@ -349,6 +480,7 @@ const initialPagePayload = {
         ) : null}
         {nextPage ? (
           <a
+            id="nextPageNavLink"
             href={nextPage.href}
             class="px-3 py-1.5 rounded-full bg-forest-light/70 border border-forest-hover hover:border-gold/60 text-cream/85 hover:text-gold transition"
           >
@@ -361,7 +493,7 @@ const initialPagePayload = {
     <!-- Rýchly prepínač skenov / strán katalógu -->
     {pageNav.length > 1 && (
       <div id="pageSwitcherBar" class="bg-forest-light/35 border border-forest-hover rounded-2xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
-        <span class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
+        <span data-pg-i18n="switcherLabel" class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
           Skeny katalógu:
         </span>
         {pageNav.map((nav, i) => (
@@ -384,7 +516,9 @@ const initialPagePayload = {
     <header class="bg-forest-light/50 border border-forest-hover rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
       <div class="space-y-1.5">
         <p class="text-gold text-xs uppercase tracking-[0.2em] font-semibold">{editionLabel}</p>
-        <h1 id="pageMainHeading" class="font-display text-4xl sm:text-5xl text-cream tracking-tight">Strana {pageNum}</h1>
+        <h1 id="pageMainHeading" class="font-display text-4xl sm:text-5xl text-cream tracking-tight">
+          {formatPageLabel(pageNum, 'sk')}
+        </h1>
         <p id="pageBannerText" class={`text-sm text-cream/75 max-w-2xl pt-1 ${denom > 0 ? '' : 'hidden'}`}>
           {isComplete
             ? 'Ďakujeme za pomoc s katalogizáciou tejto strany.'
@@ -410,7 +544,7 @@ const initialPagePayload = {
                 : 'bg-forest border-gold/50 text-gold'
             }`}
           >
-            {withPhotoCount}/{denom} váz
+            {withPhotoCount}/{denom} {pluralizeVaza(denom, 'sk')}
           </span>
         </div>
         <div class="h-2 w-full rounded-full bg-forest overflow-hidden border border-forest-hover">
@@ -423,7 +557,7 @@ const initialPagePayload = {
         <p id="completionSubtext" class="text-[11px] text-cream/60 mt-2">
           {isComplete
             ? 'Všetky očakávané pozície majú fotku.'
-            : formatMissingMessage(remainingPhotosCount)}
+            : formatMissingMessage(remainingPhotosCount, 'sk')}
         </p>
       </div>
     </header>
@@ -435,10 +569,11 @@ const initialPagePayload = {
         class="xl:col-span-6 bg-forest-light/45 border border-forest-hover rounded-3xl p-4 sm:p-5 space-y-3"
       >
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs uppercase tracking-widest text-gold font-semibold">Archívny sken</span>
+          <span data-pg-i18n="scanHeading" class="text-xs uppercase tracking-widest text-gold font-semibold">Archívny sken</span>
           <button
             type="button"
             id="openScanLightboxBtn"
+            data-pg-i18n="zoomScan"
             class={`text-xs text-cream/80 hover:text-gold border border-forest-hover hover:border-gold/60 bg-forest/70 px-3 py-1 rounded-full transition cursor-pointer ${imgUrl ? '' : 'hidden'}`}
           >
             Zväčšiť sken ⤢
@@ -455,6 +590,7 @@ const initialPagePayload = {
           />
           <div
             id="catalogueScanFallback"
+            data-pg-i18n="noScan"
             class={`${imgUrl ? 'hidden' : 'flex'} aspect-[3/4] items-center justify-center text-xs text-cream/40`}
           >
             Bez skenu strany
@@ -497,19 +633,23 @@ const initialPagePayload = {
       <div class="xl:col-span-6 bg-forest-light/45 border border-forest-hover rounded-3xl p-5 sm:p-6 space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-2 border-b border-forest-hover pb-3.5">
           <div>
-            <p class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold">Kartotéka</p>
-            <h2 class="font-display text-2xl sm:text-3xl text-cream">Priradené vázy na strane</h2>
+            <p data-pg-i18n="kartotekaEyebrow" class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold">Kartotéka</p>
+            <h2 data-pg-i18n="kartotekaHeading" class="font-display text-2xl sm:text-3xl text-cream">Priradené vázy na strane</h2>
           </div>
-          <span id="kartotekaCountLabel" class="text-xs text-cream/60">{entries.length} položiek</span>
+          <span id="kartotekaCountLabel" class="text-xs text-cream/60">
+            {entries.length} {pluralizePolozka(entries.length, 'sk')}
+          </span>
         </div>
 
-        <div id="kartotekaStatusNotice" class="hidden text-xs text-gold/80">Načítavam údaje zo Supabase…</div>
+        <div id="kartotekaStatusNotice" data-pg-i18n="loadingNotice" class="hidden text-xs text-gold/80">
+          Načítavam údaje zo Supabase…
+        </div>
 
         <div id="kartotekaGridWrap">
           {slotCards.length === 0 ? (
             <div class="rounded-2xl bg-forest/50 border border-forest-hover p-6 text-center space-y-2">
-              <p class="text-sm text-cream/75">Na tejto strane zatiaľ nie sú priradené vázy.</p>
-              <a href="/katalog/" class="inline-block text-xs font-semibold text-gold hover:underline">
+              <p data-pg-i18n="emptyPage" class="text-sm text-cream/75">Na tejto strane zatiaľ nie sú priradené vázy.</p>
+              <a href="/katalog/" data-pg-i18n="goCatalog" class="inline-block text-xs font-semibold text-gold hover:underline">
                 Prejsť do katalógu →
               </a>
             </div>
@@ -525,8 +665,8 @@ const initialPagePayload = {
                             #{slot.pos}
                           </div>
                           <div class="min-w-0 space-y-0.5">
-                            <p class="text-xs font-semibold text-gold/80">Voľná pozícia</p>
-                            <p class="text-[11px] text-cream/50 leading-snug">
+                            <p data-pg-i18n="freeSlotTitle" class="text-xs font-semibold text-gold/80">Voľná pozícia</p>
+                            <p data-pg-i18n="freeSlotDesc" class="text-[11px] text-cream/50 leading-snug">
                               Zatiaľ nepriradený kus zo strany.
                             </p>
                           </div>
@@ -558,7 +698,7 @@ const initialPagePayload = {
                               class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                             />
                           ) : (
-                            <span class="text-[10px] text-cream/40">Bez</span>
+                            <span data-pg-i18n="noThumb" class="text-[10px] text-cream/40">Bez</span>
                           )}
                           <span class="absolute top-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-forest/85 text-gold border border-gold/30">
                             {orderLabel}
@@ -570,10 +710,19 @@ const initialPagePayload = {
                             {it?.title || it?.model_code || it?.id}
                           </p>
                           {metaParts.length > 0 && (
-                            <p class="text-[11px] text-cream/60 truncate">{metaParts.join(' • ')}</p>
+                            <p
+                              data-pg-card-meta
+                              data-code={it?.model_code || ''}
+                              data-color={it?.color || ''}
+                              data-height={it?.height_cm || ''}
+                              class="text-[11px] text-cream/60 truncate"
+                            >
+                              {metaParts.join(' • ')}
+                            </p>
                           )}
                           <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-gold/90 pt-0.5">
-                            Detail <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+                            <span data-pg-i18n="detailLink">Detail</span>{' '}
+                            <span class="group-hover:translate-x-0.5 transition-transform">→</span>
                           </span>
                         </div>
                       </a>
@@ -601,6 +750,7 @@ const initialPagePayload = {
           <button
             type="button"
             id="closeScanLightboxBtn"
+            data-pg-i18n="closeLightbox"
             class="pointer-events-auto px-3.5 py-1.5 rounded-full bg-forest border border-gold/60 text-gold font-semibold hover:bg-forest-hover transition cursor-pointer"
           >
             Zavrieť (Esc)
@@ -651,6 +801,7 @@ const initialPagePayload = {
 
       let pages = [];
       let initialPayload = null;
+      let dict = null;
       try {
         pages = JSON.parse(root.dataset.pages || '[]');
       } catch {
@@ -661,12 +812,71 @@ const initialPagePayload = {
       } catch {
         initialPayload = null;
       }
+      try {
+        dict = JSON.parse(root.dataset.i18nPayload || 'null');
+      } catch {
+        dict = null;
+      }
 
+      const resolveLang = (override) => {
+        if (override === 'en' || override === 'cs' || override === 'sk') return override;
+        try {
+          const saved = localStorage.getItem('ga_lang');
+          if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+        } catch {}
+        const htmlLang = document.documentElement.lang;
+        return htmlLang === 'en' || htmlLang === 'cs' ? htmlLang : 'sk';
+      };
+
+      let currentLang = resolveLang();
       let currentIdx = Math.max(0, Math.min(pages.length - 1, Number(root.dataset.initialIndex || 0)));
       const payloadCache = new Map();
       if (initialPayload) {
         payloadCache.set(String(initialPayload.id ?? currentIdx), initialPayload);
       }
+
+      const pluralizeVazaClient = (count, lang) => {
+        const n = Math.abs(Number(count) || 0);
+        if (lang === 'en') return n === 1 ? 'vase' : 'vases';
+        if (lang === 'cs') return n === 1 ? 'váza' : n >= 2 && n <= 4 ? 'vázy' : 'váz';
+        return n === 1 ? 'váza' : n >= 2 && n <= 4 ? 'vázy' : 'váz';
+      };
+
+      const pluralizePolozkaClient = (count, lang) => {
+        const n = Math.abs(Number(count) || 0);
+        if (lang === 'en') return n === 1 ? 'item' : 'items';
+        if (lang === 'cs') return n === 1 ? 'položka' : n >= 2 && n <= 4 ? 'položky' : 'položek';
+        return n === 1 ? 'položka' : n >= 2 && n <= 4 ? 'položky' : 'položiek';
+      };
+
+      const formatMissingClient = (count, lang) => {
+        const n = Math.abs(Number(count) || 0);
+        if (lang === 'en') {
+          return n === 1 ? '1 vase still missing for full completion.' : `${n} vases still missing for full completion.`;
+        }
+        if (lang === 'cs') {
+          if (n === 1) return 'Chybí ještě 1 váza do plného stavu.';
+          if (n >= 2 && n <= 4) return `Chybí ještě ${n} vázy do plného stavu.`;
+          return `Chybí ještě ${n} váz do plného stavu.`;
+        }
+        if (n === 1) return 'Chýba ešte 1 váza do plného stavu.';
+        if (n >= 2 && n <= 4) return `Chýbajú ešte ${n} vázy do plného stavu.`;
+        return `Chýba ešte ${n} váz do plného stavu.`;
+      };
+
+      const formatMetaLine = (code, color, height, lang) => {
+        const pack = dict?.[lang] || dict?.sk || {};
+        const colorTranslated = color && typeof window.translateGlassColor === 'function'
+          ? window.translateGlassColor(color, lang)
+          : color;
+        return [
+          code ? `${pack.patternLabel || 'Vzor'} ${code}` : '',
+          colorTranslated || '',
+          height ? `${height} cm` : '',
+        ]
+          .filter(Boolean)
+          .join(' • ');
+      };
 
       const scrollToScanAndCards = (behavior = 'smooth') => {
         if (!gridSection) return;
@@ -681,6 +891,8 @@ const initialPagePayload = {
       const previewCaption = document.getElementById('previewScanCaption');
       const previewPageLink = document.getElementById('previewOpenPageLink');
       const breadcrumbLabel = document.getElementById('breadcrumbPageLabel');
+      const prevPageNavLink = document.getElementById('prevPageNavLink');
+      const nextPageNavLink = document.getElementById('nextPageNavLink');
       const mainHeading = document.getElementById('pageMainHeading');
       const bannerText = document.getElementById('pageBannerText');
       const completionBox = document.getElementById('completionBox');
@@ -713,13 +925,6 @@ const initialPagePayload = {
       const buildItemHref = (it) => {
         const target = it?.slug || it?.id;
         return target ? `/sklo/${encodeURIComponent(String(target))}/` : '/katalog/';
-      };
-
-      const formatMissingMessage = (count) => {
-        const n = Math.abs(Number(count) || 0);
-        if (n === 1) return 'Chýba ešte 1 váza do plného stavu.';
-        if (n >= 2 && n <= 4) return `Chýbajú ešte ${n} vázy do plného stavu.`;
-        return `Chýba ešte ${n} váz do plného stavu.`;
       };
 
       const fetchPagePayload = async (navItem, idx) => {
@@ -824,46 +1029,45 @@ const initialPagePayload = {
         }
       };
 
-      const renderColumnHtml = (colSlots) =>
-        `<div class="space-y-3.5">${colSlots
+      const renderColumnHtml = (colSlots, lang) => {
+        const pack = dict?.[lang] || dict?.sk || {};
+        return `<div class="space-y-3.5">${colSlots
           .map((slot) => {
             if (slot.kind === 'empty') {
               return `<div class="rounded-2xl border border-dashed border-gold/35 bg-forest/25 p-3 flex items-center gap-3.5 text-cream/50">
                 <div class="w-16 h-20 rounded-xl border border-dashed border-gold/30 shrink-0 flex items-center justify-center text-xs text-gold/70 font-semibold">#${slot.pos}</div>
                 <div class="min-w-0 space-y-0.5">
-                  <p class="text-xs font-semibold text-gold/80">Voľná pozícia</p>
-                  <p class="text-[11px] text-cream/50 leading-snug">Zatiaľ nepriradený kus zo strany.</p>
+                  <p class="text-xs font-semibold text-gold/80">${esc(pack.freeSlotTitle || 'Voľná pozícia')}</p>
+                  <p class="text-[11px] text-cream/50 leading-snug">${esc(pack.freeSlotDesc || 'Zatiaľ nepriradený kus zo strany.')}</p>
                 </div>
               </div>`;
             }
             const it = slot.item || {};
             const thumb = it.thumbUrl || it.imageUrl || it.image_url || '';
             const orderLabel = it.sort_order !== null && it.sort_order !== undefined ? `#${it.sort_order}` : `#${slot.pos}`;
-            const metaParts = [
-              it.model_code ? `Vzor ${it.model_code}` : '',
-              it.color || '',
-              it.height_cm ? `${it.height_cm} cm` : '',
-            ].filter(Boolean);
+            const metaLine = formatMetaLine(it.model_code, it.color, it.height_cm, lang);
             const hrefAttr = `href="${esc(buildItemHref(it))}"`;
             return `<a ${hrefAttr} class="group bg-forest/65 hover:bg-forest border border-forest-hover hover:border-gold/60 rounded-2xl p-3 flex items-center gap-3.5 transition shadow-sm">
               <div class="relative w-16 h-20 rounded-xl bg-forest-light/40 border border-forest-hover overflow-hidden shrink-0 flex items-center justify-center">
                 ${
                   thumb
                     ? `<img src="${esc(thumb)}" alt="${esc(it.title || it.id || 'Váza')}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />`
-                    : `<span class="text-[10px] text-cream/40">Bez</span>`
+                    : `<span class="text-[10px] text-cream/40">${esc(pack.noThumb || 'Bez')}</span>`
                 }
                 <span class="absolute top-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-forest/85 text-gold border border-gold/30">${esc(orderLabel)}</span>
               </div>
               <div class="min-w-0 flex-1 space-y-1">
                 <p class="text-sm font-semibold text-cream group-hover:text-gold transition line-clamp-2 leading-snug">${esc(it.title || it.model_code || it.id)}</p>
-                ${metaParts.length > 0 ? `<p class="text-[11px] text-cream/60 truncate">${esc(metaParts.join(' • '))}</p>` : ''}
-                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-gold/90 pt-0.5">Detail <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
+                ${metaLine ? `<p data-pg-card-meta data-code="${esc(it.model_code || '')}" data-color="${esc(it.color || '')}" data-height="${esc(it.height_cm || '')}" class="text-[11px] text-cream/60 truncate">${esc(metaLine)}</p>` : ''}
+                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-gold/90 pt-0.5">${esc(pack.detailLink || 'Detail')} <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
               </div>
             </a>`;
           })
           .join('')}</div>`;
+      };
 
-      const renderKartoteka = (payload) => {
+      const renderKartoteka = (payload, lang = currentLang) => {
+        const pack = dict?.[lang] || dict?.sk || {};
         const entries = Array.isArray(payload?.entries) ? payload.entries : [];
         const expectedCount = Number(payload?.expectedCount || 0) || 0;
         const denom = expectedCount > 0 ? expectedCount : entries.length;
@@ -872,7 +1076,9 @@ const initialPagePayload = {
         const progressPct = denom > 0 ? Math.min(100, Math.round((withPhotoCount / denom) * 100)) : 0;
         const remaining = Math.max(0, denom - withPhotoCount);
 
-        if (kartotekaCountLabel) kartotekaCountLabel.textContent = `${entries.length} položiek`;
+        if (kartotekaCountLabel) {
+          kartotekaCountLabel.textContent = `${entries.length} ${pluralizePolozkaClient(entries.length, lang)}`;
+        }
 
         if (completionBox) {
           completionBox.classList.toggle('hidden', denom <= 0);
@@ -880,9 +1086,12 @@ const initialPagePayload = {
             isComplete ? 'bg-emerald-950/40 border-emerald-400/40' : 'bg-forest/70 border-gold/40'
           }`;
         }
-        if (completionLabel) completionLabel.className = isComplete ? 'text-emerald-200' : 'text-gold';
+        if (completionLabel) {
+          completionLabel.className = isComplete ? 'text-emerald-200' : 'text-gold';
+          completionLabel.textContent = pack.completionLabel || 'Kompletácia strany';
+        }
         if (completionBadge) {
-          completionBadge.textContent = `${withPhotoCount}/${denom} váz`;
+          completionBadge.textContent = `${withPhotoCount}/${denom} ${pluralizeVazaClient(denom, lang)}`;
           completionBadge.className = `px-2.5 py-0.5 rounded-full border ${
             isComplete
               ? 'bg-emerald-950/80 border-emerald-400/50 text-emerald-200'
@@ -895,21 +1104,21 @@ const initialPagePayload = {
         }
         if (completionSubtext) {
           completionSubtext.textContent = isComplete
-            ? 'Všetky očakávané pozície majú fotku.'
-            : formatMissingMessage(remaining);
+            ? pack.completionCompleteSub || 'Všetky očakávané pozície majú fotku.'
+            : formatMissingClient(remaining, lang);
         }
         if (bannerText) {
           bannerText.classList.toggle('hidden', denom <= 0);
           bannerText.textContent = isComplete
-            ? 'Ďakujeme za pomoc s katalogizáciou tejto strany.'
-            : 'Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.';
+            ? pack.bannerComplete || 'Ďakujeme za pomoc s katalogizáciou tejto strany.'
+            : pack.bannerIncomplete || 'Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.';
         }
 
         if (!kartotekaGridWrap) return;
         if (entries.length === 0) {
           kartotekaGridWrap.innerHTML = `<div class="rounded-2xl bg-forest/50 border border-forest-hover p-6 text-center space-y-2">
-            <p class="text-sm text-cream/75">Na tejto strane zatiaľ nie sú priradené vázy.</p>
-            <a href="/katalog/" class="inline-block text-xs font-semibold text-gold hover:underline">Prejsť do katalógu →</a>
+            <p class="text-sm text-cream/75">${esc(pack.emptyPage || 'Na tejto strane zatiaľ nie sú priradené vázy.')}</p>
+            <a href="/katalog/" class="inline-block text-xs font-semibold text-gold hover:underline">${esc(pack.goCatalog || 'Prejsť do katalógu →')}</a>
           </div>`;
           return;
         }
@@ -959,9 +1168,53 @@ const initialPagePayload = {
 
         const splitIndex = Math.ceil(slotCards.length / 2);
         kartotekaGridWrap.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
-          ${renderColumnHtml(slotCards.slice(0, splitIndex))}
-          ${renderColumnHtml(slotCards.slice(splitIndex))}
+          ${renderColumnHtml(slotCards.slice(0, splitIndex), lang)}
+          ${renderColumnHtml(slotCards.slice(splitIndex), lang)}
         </div>`;
+      };
+
+      const applyStaticLang = (lang) => {
+        currentLang = resolveLang(lang);
+        const pack = dict?.[currentLang] || dict?.sk;
+        if (!pack) return;
+
+        document.title = pack.pageTitle || document.title;
+
+        root.querySelectorAll('[data-pg-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-pg-i18n');
+          if (key && typeof pack[key] === 'string') {
+            el.textContent = pack[key];
+          }
+        });
+
+        const nav = pages[currentIdx];
+        const pNum = nav?.pageNum ?? initialPayload?.pageNum ?? 1;
+        const pagePrefix = pack.pagePrefix || 'Strana';
+
+        if (breadcrumbLabel) breadcrumbLabel.textContent = `${pagePrefix} ${pNum}`;
+        if (mainHeading) mainHeading.textContent = `${pagePrefix} ${pNum}`;
+        if (previewCaption) previewCaption.textContent = `${edition} • ${pagePrefix} ${pNum} (${currentIdx + 1}/${pages.length})`;
+        if (previewPageLink) previewPageLink.textContent = `${pack.openPagePrefix || 'Otvoriť stranu'} ${pNum} →`;
+        if (lightboxCaption) lightboxCaption.textContent = `${edition} – ${pagePrefix} ${pNum} (${currentIdx + 1}/${pages.length})`;
+
+        if (prevPageNavLink && pages[currentIdx - 1]) {
+          prevPageNavLink.textContent = `← ${pagePrefix} ${pages[currentIdx - 1].pageNum}`;
+        }
+        if (nextPageNavLink && pages[currentIdx + 1]) {
+          nextPageNavLink.textContent = `${pagePrefix} ${pages[currentIdx + 1].pageNum} →`;
+        }
+
+        const activePayload = payloadCache.get(String(nav?.id ?? currentIdx)) || initialPayload;
+        if (activePayload) {
+          renderKartoteka(activePayload, currentLang);
+        } else {
+          root.querySelectorAll('[data-pg-card-meta]').forEach((el) => {
+            const code = el.getAttribute('data-code') || '';
+            const color = el.getAttribute('data-color') || '';
+            const height = el.getAttribute('data-height') || '';
+            el.textContent = formatMetaLine(code, color, height, currentLang);
+          });
+        }
       };
 
       const syncPills = () => {
@@ -980,19 +1233,21 @@ const initialPagePayload = {
         if (pages.length === 0) return;
         currentIdx = (targetIdx + pages.length) % pages.length;
         const nav = pages[currentIdx];
+        const pack = dict?.[currentLang] || dict?.sk || {};
+        const pagePrefix = pack.pagePrefix || 'Strana';
 
         syncPills();
 
         const pNum = nav?.pageNum ?? currentIdx + 1;
-        if (breadcrumbLabel) breadcrumbLabel.textContent = `Strana ${pNum}`;
-        if (mainHeading) mainHeading.textContent = `Strana ${pNum}`;
-        if (previewCaption) previewCaption.textContent = `${edition} • Strana ${pNum} (${currentIdx + 1}/${pages.length})`;
+        if (breadcrumbLabel) breadcrumbLabel.textContent = `${pagePrefix} ${pNum}`;
+        if (mainHeading) mainHeading.textContent = `${pagePrefix} ${pNum}`;
+        if (previewCaption) previewCaption.textContent = `${edition} • ${pagePrefix} ${pNum} (${currentIdx + 1}/${pages.length})`;
         if (previewPageLink && nav?.href) {
           previewPageLink.href = nav.href;
-          previewPageLink.textContent = `Otvoriť stranu ${pNum} →`;
+          previewPageLink.textContent = `${pack.openPagePrefix || 'Otvoriť stranu'} ${pNum} →`;
         }
         if (lightboxCaption) {
-          lightboxCaption.textContent = `${edition} – Strana ${pNum} (${currentIdx + 1}/${pages.length})`;
+          lightboxCaption.textContent = `${edition} – ${pagePrefix} ${pNum} (${currentIdx + 1}/${pages.length})`;
         }
 
         if (updateUrl && nav?.href && window.location.pathname !== nav.href) {
@@ -1009,7 +1264,7 @@ const initialPagePayload = {
         if (scanImg) {
           if (imgUrl) {
             scanImg.src = imgUrl;
-            scanImg.alt = `${edition} – strana ${pNum}`;
+            scanImg.alt = `${edition} – ${pagePrefix} ${pNum}`;
             scanImg.classList.remove('hidden');
             scanFallback?.classList.add('hidden');
           } else {
@@ -1020,10 +1275,10 @@ const initialPagePayload = {
         if (openBtn) openBtn.classList.toggle('hidden', !imgUrl);
         if (lightboxImg && imgUrl) {
           lightboxImg.src = imgUrl;
-          lightboxImg.alt = `${edition} – strana ${pNum}`;
+          lightboxImg.alt = `${edition} – ${pagePrefix} ${pNum}`;
         }
 
-        renderKartoteka(payload);
+        renderKartoteka(payload, currentLang);
 
         if (shouldScroll && (!lightbox || lightbox.classList.contains('hidden'))) {
           scrollToScanAndCards('smooth');
@@ -1081,7 +1336,12 @@ const initialPagePayload = {
         if (e.key === 'ArrowRight') switchToPage(currentIdx + 1, true, false);
       });
 
+      window.addEventListener('ga:langchange', (e) => {
+        applyStaticLang(e?.detail?.lang);
+      });
+
       syncPills();
+      applyStaticLang(currentLang);
 
       if (!window.location.hash) {
         if ('scrollRestoration' in history) {

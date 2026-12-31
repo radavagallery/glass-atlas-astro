@@ -31,15 +31,29 @@ function getSeriesName(cat: any): string {
   return match ? match[1].trim() : title || 'Ostatné';
 }
 
-function pluralizeKatalog(count: number): string {
+type Lang = 'sk' | 'en' | 'cs';
+
+function pluralizeKatalog(count: number, lang: Lang): string {
   const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'catalogue' : 'catalogues';
+  if (lang === 'cs') {
+    if (n === 1) return 'katalog';
+    if (n >= 2 && n <= 4) return 'katalogy';
+    return 'katalogů';
+  }
   if (n === 1) return 'katalóg';
   if (n >= 2 && n <= 4) return 'katalógy';
   return 'katalógov';
 }
 
-function pluralizeSkupina(count: number): string {
+function pluralizeSkupina(count: number, lang: Lang): string {
   const n = Math.abs(Number(count) || 0);
+  if (lang === 'en') return n === 1 ? 'group' : 'groups';
+  if (lang === 'cs') {
+    if (n === 1) return 'skupina';
+    if (n >= 2 && n <= 4) return 'skupiny';
+    return 'skupin';
+  }
   if (n === 1) return 'skupina';
   if (n >= 2 && n <= 4) return 'skupiny';
   return 'skupín';
@@ -92,31 +106,89 @@ const groups = Array.from(groupsMap.values())
     return { ...g, yearRange };
   })
   .sort((a, b) => a.name.localeCompare(b.name, 'sk'));
+
+const i18nPayload = {
+  sk: {
+    pageTitle: 'Katalógy – Glass Atlas',
+    home: 'Domov',
+    breadcrumb: 'Dobové katalógy',
+    eyebrow: 'Archív',
+    heading: 'Dobové katalógy',
+    subtitle: 'Vyber skláreň alebo edíciu a zobrazia sa všetky jej ročníky a vydania.',
+    empty: 'Zatiaľ nie sú pridané žiadne katalógy.',
+    noCover: 'Bez obálky',
+    summary: `${groups.length} ${pluralizeSkupina(groups.length, 'sk')} · ${catalogues.length} ${pluralizeKatalog(catalogues.length, 'sk')}`,
+    cards: Object.fromEntries(
+      groups.map((g) => [
+        g.slug,
+        `${g.editionsCount} ${pluralizeKatalog(g.editionsCount, 'sk')} →`,
+      ])
+    ),
+  },
+  en: {
+    pageTitle: 'Catalogues – Glass Atlas',
+    home: 'Home',
+    breadcrumb: 'Historical catalogues',
+    eyebrow: 'Archive',
+    heading: 'Historical Catalogues',
+    subtitle: 'Select a glassworks or edition to view all its years and releases.',
+    empty: 'No catalogues have been added yet.',
+    noCover: 'No cover',
+    summary: `${groups.length} ${pluralizeSkupina(groups.length, 'en')} · ${catalogues.length} ${pluralizeKatalog(catalogues.length, 'en')}`,
+    cards: Object.fromEntries(
+      groups.map((g) => [
+        g.slug,
+        `${g.editionsCount} ${pluralizeKatalog(g.editionsCount, 'en')} →`,
+      ])
+    ),
+  },
+  cs: {
+    pageTitle: 'Katalogy – Glass Atlas',
+    home: 'Domů',
+    breadcrumb: 'Dobové katalogy',
+    eyebrow: 'Archiv',
+    heading: 'Dobové katalogy',
+    subtitle: 'Vyberte sklárnu nebo edici a zobrazí se všechny její ročníky a vydání.',
+    empty: 'Zatím nejsou přidány žádné katalogy.',
+    noCover: 'Bez obálky',
+    summary: `${groups.length} ${pluralizeSkupina(groups.length, 'cs')} · ${catalogues.length} ${pluralizeKatalog(catalogues.length, 'cs')}`,
+    cards: Object.fromEntries(
+      groups.map((g) => [
+        g.slug,
+        `${g.editionsCount} ${pluralizeKatalog(g.editionsCount, 'cs')} →`,
+      ])
+    ),
+  },
+};
 ---
 
 <Layout title="Katalógy – Glass Atlas">
-  <section class="fade-in space-y-8">
+  <section
+    id="cataloguesIndexRoot"
+    data-i18n-payload={JSON.stringify(i18nPayload)}
+    class="fade-in space-y-8"
+  >
     <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
-      <a href="/" class="hover:text-gold transition">Domov</a>
+      <a href="/" data-cat-i18n="home" class="hover:text-gold transition">Domov</a>
       <span>/</span>
-      <span class="text-gold font-semibold">Dobové katalógy</span>
+      <span data-cat-i18n="breadcrumb" class="text-gold font-semibold">Dobové katalógy</span>
     </nav>
 
     <div class="border-b border-forest-light pb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-gold text-xs uppercase tracking-widest font-semibold">Archív</p>
-        <h1 class="font-display text-4xl text-cream mt-1">Dobové katalógy</h1>
-        <p class="text-xs text-cream/60 mt-1">
+        <p data-cat-i18n="eyebrow" class="text-gold text-xs uppercase tracking-widest font-semibold">Archív</p>
+        <h1 data-cat-i18n="heading" class="font-display text-4xl text-cream mt-1">Dobové katalógy</h1>
+        <p data-cat-i18n="subtitle" class="text-xs text-cream/60 mt-1">
           Vyber skláreň alebo edíciu a zobrazia sa všetky jej ročníky a vydania.
         </p>
       </div>
-      <p class="text-xs text-cream/60">
-        {groups.length} {pluralizeSkupina(groups.length)} · {catalogues.length} {pluralizeKatalog(catalogues.length)}
+      <p id="cataloguesSummary" class="text-xs text-cream/60">
+        {groups.length} {pluralizeSkupina(groups.length, 'sk')} · {catalogues.length} {pluralizeKatalog(catalogues.length, 'sk')}
       </p>
     </div>
 
     {groups.length === 0 ? (
-      <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-6 text-sm text-cream/70">
+      <div data-cat-i18n="empty" class="bg-forest-light/45 border border-forest-hover rounded-2xl p-6 text-sm text-cream/70">
         Zatiaľ nie sú pridané žiadne katalógy.
       </div>
     ) : (
@@ -137,6 +209,7 @@ const groups = Array.from(groupsMap.values())
                 />
               ) : null}
               <div
+                data-cat-i18n="noCover"
                 class={`${group.coverUrl ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-xs text-cream/40`}
               >
                 Bez obálky
@@ -150,8 +223,8 @@ const groups = Array.from(groupsMap.values())
                 </h2>
                 {group.yearRange && <p class="text-xs text-cream/60">{group.yearRange}</p>}
               </div>
-              <span class="text-xs text-cream/75 shrink-0">
-                {group.editionsCount} {pluralizeKatalog(group.editionsCount)} →
+              <span data-cat-card-count={group.slug} class="text-xs text-cream/75 shrink-0">
+                {group.editionsCount} {pluralizeKatalog(group.editionsCount, 'sk')} →
               </span>
             </div>
           </a>
@@ -159,4 +232,62 @@ const groups = Array.from(groupsMap.values())
       </div>
     )}
   </section>
+
+  <script is:inline>
+    (() => {
+      const root = document.getElementById('cataloguesIndexRoot');
+      if (!root) return;
+
+      let dict = null;
+      try {
+        dict = JSON.parse(root.dataset.i18nPayload || 'null');
+      } catch {
+        dict = null;
+      }
+      if (!dict) return;
+
+      const resolveLang = (override) => {
+        if (override === 'en' || override === 'cs' || override === 'sk') return override;
+        try {
+          const saved = localStorage.getItem('ga_lang');
+          if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+        } catch {}
+        const htmlLang = document.documentElement.lang;
+        return htmlLang === 'en' || htmlLang === 'cs' ? htmlLang : 'sk';
+      };
+
+      const applyLang = (override) => {
+        const lang = resolveLang(override);
+        const pack = dict[lang] || dict.sk;
+        if (!pack) return;
+
+        document.title = pack.pageTitle || document.title;
+
+        root.querySelectorAll('[data-cat-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-cat-i18n');
+          if (key && typeof pack[key] === 'string') {
+            el.textContent = pack[key];
+          }
+        });
+
+        const summaryEl = document.getElementById('cataloguesSummary');
+        if (summaryEl && typeof pack.summary === 'string') {
+          summaryEl.textContent = pack.summary;
+        }
+
+        root.querySelectorAll('[data-cat-card-count]').forEach((el) => {
+          const slug = el.getAttribute('data-cat-card-count');
+          if (slug && pack.cards && typeof pack.cards[slug] === 'string') {
+            el.textContent = pack.cards[slug];
+          }
+        });
+      };
+
+      window.addEventListener('ga:langchange', (e) => {
+        applyLang(e?.detail?.lang);
+      });
+
+      applyLang();
+    })();
+  </script>
 </Layout>
