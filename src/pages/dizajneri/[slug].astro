@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { loadAllGlassData } from '../../lib/supabase';
+import { pickLocalizedNote, type Lang } from '../../lib/i18n';
 
 const slugify = (str: string) =>
   String(str || '')
@@ -10,21 +11,27 @@ const slugify = (str: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-const getLocalizedText = (val: any): string => {
-  if (!val) return '';
-  if (typeof val === 'string') return val.trim();
-  if (typeof val === 'object') {
-    const candidate = val.sk || val.cs || val.cz || val.en || Object.values(val)[0];
-    return typeof candidate === 'string' ? candidate.trim() : '';
+const getLocalizedMap = (val: any): Record<Lang, string> => {
+  if (!val) return { sk: '', en: '', cs: '' };
+  if (typeof val === 'string') {
+    const t = val.trim();
+    return { sk: t, en: t, cs: t };
   }
-  return String(val).trim();
+  if (typeof val === 'object') {
+    const sk = String(pickLocalizedNote(val, 'sk') || '').trim();
+    const en = String(pickLocalizedNote(val, 'en') || sk || '').trim();
+    const cs = String(pickLocalizedNote(val, 'cs') || sk || '').trim();
+    return { sk, en, cs };
+  }
+  const t = String(val).trim();
+  return { sk: t, en: t, cs: t };
 };
 
 const getModelCode = (it: any): string =>
-  getLocalizedText(it?.model_code || it?.code || it?.catalog_number || it?.number);
+  getLocalizedMap(it?.model_code || it?.code || it?.catalog_number || it?.number).sk;
 
-const getItemSubtitle = (it: any): string =>
-  getLocalizedText(
+const getItemSubtitleMap = (it: any) =>
+  getLocalizedMap(
     it?.title ||
       it?.name ||
       it?.model_name ||
@@ -136,13 +143,17 @@ const enrichedItems = authorItems.map((it: any) => {
   const decade = m ? Math.floor(Number(m[1]) / 10) * 10 : null;
 
   const modelCode = getModelCode(it);
-  const subtitle = getItemSubtitle(it);
+  const subMap = getItemSubtitleMap(it);
 
   return {
     ...it,
     modelCode,
-    cardHeading: modelCode ? `Vzor ${modelCode}` : subtitle || 'Bez čísla',
-    cardSubtitle: modelCode ? subtitle : '',
+    subSk: modelCode ? subMap.sk : '',
+    subEn: modelCode ? subMap.en : '',
+    subCs: modelCode ? subMap.cs : '',
+    fallbackSk: subMap.sk || 'Bez čísla',
+    fallbackEn: subMap.en || 'No number',
+    fallbackCs: subMap.cs || 'Bez čísla',
     gwName,
     gwSlug,
     variantCount: vars.length,
@@ -180,38 +191,30 @@ const yearsLabel =
     ? `${designer?.birth_year || '?'}–${designer?.death_year || ''}`
     : '';
 
-const originLabel = getLocalizedText(
-  designer?.country || designer?.origin || designer?.birthplace
-);
-
-const signaturesLabel = getLocalizedText(
-  designer?.marks || designer?.signatures || designer?.mark
-);
-
-const techniquesLabel = getLocalizedText(
-  designer?.techniques || designer?.specialty || designer?.style
-);
-
-const bioText = getLocalizedText(
+const originMap = getLocalizedMap(designer?.country || designer?.origin || designer?.birthplace);
+const signaturesMap = getLocalizedMap(designer?.marks || designer?.signatures || designer?.mark);
+const techniquesMap = getLocalizedMap(designer?.techniques || designer?.specialty || designer?.style);
+const bioMap = getLocalizedMap(
   designer?.bio || designer?.biography || designer?.description || designer?.notes
 );
 
-const bioParagraphs = bioText
-  ? bioText
-      .split(/\n{2,}|\r\n\r\n/)
-      .map((p) => p.trim())
-      .filter(Boolean)
-  : [];
+const splitParagraphs = (text: string) =>
+  text
+    ? text
+        .split(/\n{2,}|\r\n\r\n/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
+
+const bioParagraphsSk = splitParagraphs(bioMap.sk);
+const bioParagraphsEn = splitParagraphs(bioMap.en);
+const bioParagraphsCs = splitParagraphs(bioMap.cs);
 
 const portraitUrl = String(
   designer?.portrait_url || designer?.image_url || enrichedItems[0]?.coverImg || ''
 ).trim();
 
-const formatPrevedenia = (count: number) => {
-  if (count === 1) return '1 prevedenie';
-  if (count >= 2 && count <= 4) return `${count} prevedenia`;
-  return `${count} prevedení`;
-};
+const canonicalUrl = `https://glassatlas.eu/dizajneri/${dSlug}/`;
 
 const activeGwNames = new Set(uniqueGlassworks.map((g) => g.name.toLowerCase()));
 const relatedDesigners = (designers || [])
@@ -258,38 +261,70 @@ const relatedDesigners = (designers || [])
 ---
 
 <Layout
-  title={designer ? `${dName} | Dizajnéri • Glass Atlas` : 'Dizajnér nenájdený | Glass Atlas'}
-  description={bioText || `Profil dizajnéra ${dName} a jeho katalogizované modely v Glass Atlas.`}
+  title={designer ? `${dName} – československé hutné sklo | Glass Atlas` : '404 | Glass Atlas'}
+  description={bioMap.sk || bioMap.en || `Profil dizajnéra ${dName} a katalogizované modely v Glass Atlas.`}
+  canonical={designer ? canonicalUrl : undefined}
+  ogImage={portraitUrl || undefined}
 >
   {!designer ? (
     <section class="fade-in py-16 text-center space-y-4">
       <p class="text-gold text-xs uppercase tracking-widest font-semibold">404</p>
-      <h1 class="font-display text-4xl text-cream">Dizajnér sa nenašiel</h1>
-      <p class="text-sm text-cream/70">
+      <h1 class="font-display text-4xl text-cream" data-i18n="notFoundTitle">Dizajnér sa nenašiel</h1>
+      <p class="text-sm text-cream/70" data-i18n="notFoundText">
         Požadovaný profil autora neexistuje alebo bol presunutý.
       </p>
       <a
         href="/dizajneri/"
         class="inline-flex items-center gap-2 bg-gold text-forest font-semibold text-sm px-5 py-2.5 rounded-xl hover:bg-gold-hover transition"
       >
-        &larr; Späť na zoznam dizajnérov
+        &larr; <span data-i18n="backToDesigners">Späť na dizajnérov</span>
       </a>
     </section>
   ) : (
     <section class="fade-in space-y-9">
+      <script
+        type="application/ld+json"
+        set:html={JSON.stringify({
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'Person',
+              name: dName,
+              url: canonicalUrl,
+              ...(portraitUrl ? { image: portraitUrl } : {}),
+              ...(bioMap.sk || bioMap.en ? { description: bioMap.sk || bioMap.en } : {}),
+              ...(designer?.birth_year ? { birthDate: String(designer.birth_year) } : {}),
+              ...(designer?.death_year ? { deathDate: String(designer.death_year) } : {}),
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Glass Atlas', item: 'https://glassatlas.eu/' },
+                { '@type': 'ListItem', position: 2, name: 'Dizajnéri', item: 'https://glassatlas.eu/dizajneri/' },
+                { '@type': 'ListItem', position: 3, name: dName, item: canonicalUrl },
+              ],
+            },
+          ],
+        })}
+      />
+
       <div class="flex flex-wrap items-center justify-between gap-4">
         <a
           href="/dizajneri/"
           class="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-cream/70 hover:text-gold transition"
         >
-          &larr; Späť na dizajnérov
+          &larr; <span data-i18n="backToDesigners">Späť na dizajnérov</span>
         </a>
 
         <nav class="flex flex-wrap items-center gap-4 text-xs text-cream/60">
-          <a href="#biografia" class="hover:text-gold transition">Životopis</a>
-          <a href="#modely" class="hover:text-gold transition">Modely ({enrichedItems.length})</a>
+          <a href="#biografia" class="hover:text-gold transition" data-i18n="navBio">Životopis</a>
+          <a href="#modely" class="hover:text-gold transition">
+            <span data-i18n="navModels">Modely</span> ({enrichedItems.length})
+          </a>
           {relatedDesigners.length > 0 && (
-            <a href="#suvisiaci" class="hover:text-gold transition">Súvisiaci autori</a>
+            <a href="#suvisiaci" class="hover:text-gold transition" data-i18n="navRelated">
+              Súvisiaci autori
+            </a>
           )}
         </nav>
       </div>
@@ -311,7 +346,7 @@ const relatedDesigners = (designers || [])
 
           <div class="space-y-2.5 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <p class="text-gold text-xs uppercase tracking-widest font-semibold">
+              <p class="text-gold text-xs uppercase tracking-widest font-semibold" data-i18n="authorProfile">
                 Profil autora
               </p>
               {yearsLabel && (
@@ -330,9 +365,14 @@ const relatedDesigners = (designers || [])
               {dName}
             </h1>
 
-            {bioParagraphs[0] && (
-              <p class="text-sm text-cream/75 leading-relaxed line-clamp-3">
-                {bioParagraphs[0]}
+            {bioParagraphsSk[0] && (
+              <p
+                class="text-sm text-cream/75 leading-relaxed line-clamp-3"
+                data-lang-sk={bioParagraphsSk[0]}
+                data-lang-en={bioParagraphsEn[0] || bioParagraphsSk[0]}
+                data-lang-cs={bioParagraphsCs[0] || bioParagraphsSk[0]}
+              >
+                {bioParagraphsSk[0]}
               </p>
             )}
           </div>
@@ -341,15 +381,15 @@ const relatedDesigners = (designers || [])
         <div class="grid grid-cols-3 gap-3 shrink-0">
           <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
             <p class="font-display text-2xl text-gold">{enrichedItems.length}</p>
-            <p class="text-[11px] text-cream/65">modelov</p>
+            <p class="text-[11px] text-cream/65" data-i18n="statModels">modelov</p>
           </div>
           <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
             <p class="font-display text-2xl text-gold">{totalVariants}</p>
-            <p class="text-[11px] text-cream/65">farebných prevedení</p>
+            <p class="text-[11px] text-cream/65" data-i18n="statVariants">farebných prevedení</p>
           </div>
           <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
             <p class="font-display text-2xl text-gold">{uniqueGlassworks.length}</p>
-            <p class="text-[11px] text-cream/65">sklární</p>
+            <p class="text-[11px] text-cream/65" data-i18n="statGlassworks">sklární</p>
           </div>
         </div>
       </div>
@@ -358,22 +398,35 @@ const relatedDesigners = (designers || [])
         <div class="lg:col-span-2 space-y-9">
           <section id="biografia" class="bg-forest-light/45 border border-forest-hover/80 rounded-3xl p-6 space-y-4">
             <div class="flex items-center justify-between gap-4 border-b border-forest-hover/60 pb-3">
-              <h2 class="font-display text-2xl text-cream tracking-tight">
+              <h2 class="font-display text-2xl text-cream tracking-tight" data-i18n="bioHeading">
                 Životopis a tvorba
               </h2>
-              {originLabel && (
-                <span class="text-xs text-cream/60">{originLabel}</span>
+              {originMap.sk && (
+                <span
+                  class="text-xs text-cream/60"
+                  data-lang-sk={originMap.sk}
+                  data-lang-en={originMap.en}
+                  data-lang-cs={originMap.cs}
+                >
+                  {originMap.sk}
+                </span>
               )}
             </div>
 
-            {bioParagraphs.length > 0 ? (
-              <div class="space-y-3 text-sm text-cream/80 leading-relaxed">
-                {bioParagraphs.map((para) => (
-                  <p>{para}</p>
+            {bioParagraphsSk.length > 0 ? (
+              <div id="bioParagraphs" class="space-y-3 text-sm text-cream/80 leading-relaxed">
+                {bioParagraphsSk.map((para, i) => (
+                  <p
+                    data-lang-sk={para}
+                    data-lang-en={bioParagraphsEn[i] || para}
+                    data-lang-cs={bioParagraphsCs[i] || para}
+                  >
+                    {para}
+                  </p>
                 ))}
               </div>
             ) : (
-              <p class="text-sm text-cream/60 leading-relaxed">
+              <p class="text-sm text-cream/60 leading-relaxed" data-bio-fallback>
                 Detailný životopis pre autora <strong class="text-cream font-medium">{dName}</strong> zatiaľ nie je doplnený v databáze. Nižšie nájdeš prehľad evidovaných modelov, sklární a farebných prevedení v katalógu.
               </p>
             )}
@@ -381,18 +434,18 @@ const relatedDesigners = (designers || [])
 
           <section id="modely" class="space-y-4">
             <div class="flex flex-wrap items-baseline justify-between gap-4">
-              <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight">
+              <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight" data-i18n="modelsHeading">
                 Katalogizované modely
               </h2>
               <span id="modelsRangeLabel" class="text-xs text-cream/55 font-medium">
                 {totalPages > 1
                   ? `Zobrazujem 1–${Math.min(PAGE_SIZE, enrichedItems.length)} z ${enrichedItems.length} modelov`
-                  : `${enrichedItems.length} ${enrichedItems.length === 1 ? 'model' : enrichedItems.length >= 2 && enrichedItems.length <= 4 ? 'modely' : 'modelov'}`}
+                  : `${enrichedItems.length} modelov`}
               </span>
             </div>
 
             {enrichedItems.length === 0 ? (
-              <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-6 text-sm text-cream/70">
+              <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-6 text-sm text-cream/70" data-i18n="noModels">
                 Tento autor je zatiaľ vedený iba v encyklopedickom registri bez nahratých modelov.
               </div>
             ) : (
@@ -410,22 +463,31 @@ const relatedDesigners = (designers || [])
 
                     return (
                       <a
-                        href={itemSlug ? `/katalog/${itemSlug}/` : '#'}
+                        href={itemSlug ? `/sklo/${itemSlug}/` : '#'}
                         data-model-card
                         data-index={idx}
+                        data-model-code={it.modelCode}
+                        data-sub-sk={it.subSk}
+                        data-sub-en={it.subEn}
+                        data-sub-cs={it.subCs}
+                        data-fallback-sk={it.fallbackSk}
+                        data-fallback-en={it.fallbackEn}
+                        data-fallback-cs={it.fallbackCs}
+                        data-year={year}
+                        data-variants={it.variantCount}
                         class={`group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-xl overflow-hidden transition flex flex-col shadow-md${isHiddenInitially ? ' hidden' : ''}`}
                       >
                         <div class="aspect-square bg-forest overflow-hidden border-b border-forest-hover/70">
                           {it.coverImg ? (
                             <img
                               src={it.coverImg}
-                              alt={it.cardHeading}
+                              alt={it.modelCode ? `Vzor ${it.modelCode}` : it.fallbackSk}
                               loading="lazy"
                               style="width: 100%; height: 100%; object-fit: cover; display: block;"
                               class="group-hover:scale-105 transition"
                             />
                           ) : (
-                            <div class="w-full h-full flex items-center justify-center text-[11px] text-cream/40">
+                            <div class="w-full h-full flex items-center justify-center text-[11px] text-cream/40" data-i18n="noPhoto">
                               Bez foto
                             </div>
                           )}
@@ -434,28 +496,29 @@ const relatedDesigners = (designers || [])
                         <div class="p-2.5 flex-1 flex flex-col justify-between gap-2.5">
                           <div class="space-y-0.5 min-w-0">
                             <div class="flex items-start justify-between gap-1.5">
-                              <h3 class="font-display text-sm text-gold group-hover:text-gold-hover leading-snug truncate">
-                                {it.cardHeading}
+                              <h3 class="font-display text-sm text-gold group-hover:text-gold-hover leading-snug truncate" data-card-heading>
+                                {it.modelCode ? `Vzor ${it.modelCode}` : it.fallbackSk}
                               </h3>
                               <span class="text-[11px] text-gold/70 group-hover:text-gold shrink-0">
                                 &rarr;
                               </span>
                             </div>
-                            {(it.cardSubtitle || year) && (
-                              <p class="text-[10px] text-cream/60 truncate">
-                                {it.cardSubtitle && <span>{it.cardSubtitle}</span>}
-                                {it.cardSubtitle && year && <span> • </span>}
-                                {year && <span>{year}</span>}
-                              </p>
-                            )}
+                            <p class="text-[10px] text-cream/60 truncate" data-card-sub>
+                              {it.subSk && <span>{it.subSk}</span>}
+                              {it.subSk && year && <span> • </span>}
+                              {year && <span>{year}</span>}
+                            </p>
                           </div>
 
                           <div class="flex items-center justify-between gap-1.5 text-[10px]">
-                            <span class="truncate bg-forest/90 text-cream/90 border border-gold/35 rounded-md px-1.5 py-0.5 font-medium">
+                            <span
+                              class="truncate bg-forest/90 text-cream/90 border border-gold/35 rounded-md px-1.5 py-0.5 font-medium"
+                              data-gw-label={it.gwName || ''}
+                            >
                               {it.gwName || 'Skláreň neuvedená'}
                             </span>
-                            <span class="shrink-0 text-gold font-medium">
-                              {formatPrevedenia(it.variantCount)}
+                            <span class="shrink-0 text-gold font-medium" data-variant-label>
+                              {it.variantCount}
                             </span>
                           </div>
                         </div>
@@ -468,14 +531,14 @@ const relatedDesigners = (designers || [])
                   <div
                     id="modelsPagination"
                     class="flex flex-wrap items-center justify-center gap-2 pt-4"
-                    aria-label="Stránkovanie modelov"
+                    aria-label="Pagination"
                   >
                     <button
                       type="button"
                       data-page-prev
                       class="appearance-none h-9 px-3.5 rounded-xl text-xs font-medium bg-forest-light/70 border border-forest-hover text-cream/85 hover:border-gold/60 hover:text-gold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                     >
-                      &larr; Predchádzajúca
+                      &larr; <span data-i18n="prevPage">Predchádzajúca</span>
                     </button>
 
                     <div class="flex flex-wrap items-center gap-1.5" data-page-numbers>
@@ -503,7 +566,7 @@ const relatedDesigners = (designers || [])
                       data-page-next
                       class="appearance-none h-9 px-3.5 rounded-xl text-xs font-medium bg-forest-light/70 border border-forest-hover text-cream/85 hover:border-gold/60 hover:text-gold disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
                     >
-                      Ďalšia &rarr;
+                      <span data-i18n="nextPage">Ďalšia</span> &rarr;
                     </button>
                   </div>
                 )}
@@ -514,50 +577,71 @@ const relatedDesigners = (designers || [])
 
         <aside class="space-y-6 lg:sticky lg:top-6">
           <div class="bg-forest-light/55 border border-forest-hover rounded-3xl p-5 space-y-4">
-            <h2 class="font-display text-xl text-cream border-b border-forest-hover/70 pb-2.5">
+            <h2 class="font-display text-xl text-cream border-b border-forest-hover/70 pb-2.5" data-i18n="cardHeading">
               Kartotéka autora
             </h2>
 
             <dl class="space-y-3 text-sm">
               {yearsLabel && (
                 <div class="flex items-baseline justify-between gap-3">
-                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Obdobie</dt>
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider" data-i18n="metaPeriod">Obdobie</dt>
                   <dd class="text-cream font-medium text-right">{yearsLabel}</dd>
                 </div>
               )}
 
-              {originLabel && (
+              {originMap.sk && (
                 <div class="flex items-baseline justify-between gap-3">
-                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Pôvod</dt>
-                  <dd class="text-cream font-medium text-right">{originLabel}</dd>
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider" data-i18n="metaOrigin">Pôvod</dt>
+                  <dd
+                    class="text-cream font-medium text-right"
+                    data-lang-sk={originMap.sk}
+                    data-lang-en={originMap.en}
+                    data-lang-cs={originMap.cs}
+                  >
+                    {originMap.sk}
+                  </dd>
                 </div>
               )}
 
               {decadeRange && (
                 <div class="flex items-baseline justify-between gap-3">
-                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Dekády</dt>
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider" data-i18n="metaDecades">Dekády</dt>
                   <dd class="text-gold font-medium text-right">{decadeRange}</dd>
                 </div>
               )}
 
-              {techniquesLabel && (
+              {techniquesMap.sk && (
                 <div class="space-y-1">
-                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Technika / štýl</dt>
-                  <dd class="text-cream/85 text-xs leading-relaxed">{techniquesLabel}</dd>
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider" data-i18n="metaTechniques">Technika / štýl</dt>
+                  <dd
+                    class="text-cream/85 text-xs leading-relaxed"
+                    data-lang-sk={techniquesMap.sk}
+                    data-lang-en={techniquesMap.en}
+                    data-lang-cs={techniquesMap.cs}
+                  >
+                    {techniquesMap.sk}
+                  </dd>
                 </div>
               )}
 
-              {signaturesLabel && (
+              {signaturesMap.sk && (
                 <div class="space-y-1">
-                  <dt class="text-cream/55 text-xs uppercase tracking-wider">Značky / signatúry</dt>
-                  <dd class="text-cream/85 text-xs leading-relaxed">{signaturesLabel}</dd>
+                  <dt class="text-cream/55 text-xs uppercase tracking-wider" data-i18n="metaMarks">Značky / signatúry</dt>
+                  <dd
+                    class="text-cream/85 text-xs leading-relaxed"
+                    data-lang-sk={signaturesMap.sk}
+                    data-lang-en={signaturesMap.en}
+                    data-lang-cs={signaturesMap.cs}
+                  >
+                    {signaturesMap.sk}
+                  </dd>
                 </div>
               )}
             </dl>
 
             {uniqueGlassworks.length > 0 && (
               <div class="pt-3 border-t border-forest-hover/70 space-y-2">
-                <p class="text-xs uppercase tracking-wider text-cream/55">Sklárne</p>
+                <p class="text-xs uppercase tracking-wider text-cream/55" data-i18n="glassworksLabel">Sklárne</p>
                 <div class="flex flex-wrap gap-1.5">
                   {uniqueGlassworks.map((gw) => (
                     <a
@@ -574,7 +658,7 @@ const relatedDesigners = (designers || [])
 
           {relatedDesigners.length > 0 && (
             <div id="suvisiaci" class="bg-forest-light/45 border border-forest-hover/80 rounded-3xl p-5 space-y-3">
-              <h2 class="font-display text-xl text-cream border-b border-forest-hover/70 pb-2.5">
+              <h2 class="font-display text-xl text-cream border-b border-forest-hover/70 pb-2.5" data-i18n="navRelated">
                 Súvisiaci autori
               </h2>
               <div class="space-y-2">
@@ -588,7 +672,7 @@ const relatedDesigners = (designers || [])
                         {rel.name}
                       </p>
                       {rel.sharedGw && (
-                        <p class="text-[11px] text-cream/55 truncate">
+                        <p class="text-[11px] text-cream/55 truncate" data-shared-gw={rel.sharedGw}>
                           Spoločná skláreň: {rel.sharedGw}
                         </p>
                       )}
@@ -604,30 +688,199 @@ const relatedDesigners = (designers || [])
     </section>
   )}
 
-  <script is:inline>
+  <script is:inline define:vars={{ designerName: dName }}>
     (() => {
+      const DICT = {
+        sk: {
+          backToDesigners: 'Späť na dizajnérov',
+          navBio: 'Životopis',
+          navModels: 'Modely',
+          navRelated: 'Súvisiaci autori',
+          authorProfile: 'Profil autora',
+          statModels: 'modelov',
+          statVariants: 'farebných prevedení',
+          statGlassworks: 'sklární',
+          bioHeading: 'Životopis a tvorba',
+          modelsHeading: 'Katalogizované modely',
+          noModels: 'Tento autor je zatiaľ vedený iba v encyklopedickom registri bez nahratých modelov.',
+          noPhoto: 'Bez foto',
+          prevPage: 'Predchádzajúca',
+          nextPage: 'Ďalšia',
+          cardHeading: 'Kartotéka autora',
+          metaPeriod: 'Obdobie',
+          metaOrigin: 'Pôvod',
+          metaDecades: 'Dekády',
+          metaTechniques: 'Technika / štýl',
+          metaMarks: 'Značky / signatúry',
+          glassworksLabel: 'Sklárne',
+          notFoundTitle: 'Dizajnér sa nenašiel',
+          notFoundText: 'Požadovaný profil autora neexistuje alebo bol presunutý.',
+          patternPrefix: 'Vzor',
+          unknownGw: 'Skláreň neuvedená',
+          sharedGwPrefix: 'Spoločná skláreň:',
+          bioFallback: `Detailný životopis pre autora <strong class="text-cream font-medium">${designerName}</strong> zatiaľ nie je doplnený v databáze. Nižšie nájdeš prehľad evidovaných modelov, sklární a farebných prevedení v katalógu.`,
+          variants: (n) => (n === 1 ? '1 prevedenie' : n >= 2 && n <= 4 ? `${n} prevedenia` : `${n} prevedení`),
+          range: (start, end, total) => `Zobrazujem ${start}–${end} z ${total} modelov`,
+          countModels: (total) => (total === 1 ? '1 model' : total >= 2 && total <= 4 ? 'modely' : 'modelov'),
+        },
+        en: {
+          backToDesigners: 'Back to designers',
+          navBio: 'Biography',
+          navModels: 'Models',
+          navRelated: 'Related designers',
+          authorProfile: 'Designer profile',
+          statModels: 'models',
+          statVariants: 'color variants',
+          statGlassworks: 'glassworks',
+          bioHeading: 'Biography & work',
+          modelsHeading: 'Catalogued models',
+          noModels: 'This designer is currently listed only in the encyclopedic index without models.',
+          noPhoto: 'No photo',
+          prevPage: 'Previous',
+          nextPage: 'Next',
+          cardHeading: 'Designer dossier',
+          metaPeriod: 'Period',
+          metaOrigin: 'Origin',
+          metaDecades: 'Decades',
+          metaTechniques: 'Technique / style',
+          metaMarks: 'Marks / signatures',
+          glassworksLabel: 'Glassworks',
+          notFoundTitle: 'Designer not found',
+          notFoundText: 'The requested designer profile does not exist or has been moved.',
+          patternPrefix: 'Pattern',
+          unknownGw: 'Glassworks unknown',
+          sharedGwPrefix: 'Shared glassworks:',
+          bioFallback: `Detailed biography for <strong class="text-cream font-medium">${designerName}</strong> is not in the database yet. Below is an overview of catalogued models, glassworks, and variants.`,
+          variants: (n) => (n === 1 ? '1 variant' : `${n} variants`),
+          range: (start, end, total) => `Showing ${start}–${end} of ${total} models`,
+          countModels: (total) => (total === 1 ? '1 model' : 'models'),
+        },
+        cs: {
+          backToDesigners: 'Zpět na designéry',
+          navBio: 'Životopis',
+          navModels: 'Modely',
+          navRelated: 'Související autoři',
+          authorProfile: 'Profil autora',
+          statModels: 'modelů',
+          statVariants: 'barevných provedení',
+          statGlassworks: 'skláren',
+          bioHeading: 'Životopis a tvorba',
+          modelsHeading: 'Katalogizované modely',
+          noModels: 'Tento autor je zatím veden pouze v encyklopedickém rejstříku bez nahraných modelů.',
+          noPhoto: 'Bez foto',
+          prevPage: 'Předchozí',
+          nextPage: 'Další',
+          cardHeading: 'Kartotéka autora',
+          metaPeriod: 'Období',
+          metaOrigin: 'Původ',
+          metaDecades: 'Dekády',
+          metaTechniques: 'Technika / styl',
+          metaMarks: 'Značky / signatury',
+          glassworksLabel: 'Sklárny',
+          notFoundTitle: 'Designér nenalezen',
+          notFoundText: 'Požadovaný profil autora neexistuje nebo byl přesunut.',
+          patternPrefix: 'Vzor',
+          unknownGw: 'Sklárna neuvedena',
+          sharedGwPrefix: 'Společná sklárna:',
+          bioFallback: `Podrobný životopis pro autora <strong class="text-cream font-medium">${designerName}</strong> zatím není v databázi doplněn. Níže je přehled evidovaných modelů, skláren a barevných provedení.`,
+          variants: (n) => (n === 1 ? '1 varianta' : n >= 2 && n <= 4 ? `${n} varianty` : `${n} variant`),
+          range: (start, end, total) => `Zobrazuji ${start}–${end} z ${total} modelů`,
+          countModels: (total) => (total === 1 ? '1 model' : total >= 2 && total <= 4 ? 'modely' : 'modelů'),
+        },
+      };
+
+      const detectLang = () => {
+        try {
+          const saved = (localStorage.getItem('ga_lang') || '').toLowerCase();
+          if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+        } catch {}
+        const htmlLang = (document.documentElement.lang || '').toLowerCase();
+        if (htmlLang.startsWith('en')) return 'en';
+        if (htmlLang.startsWith('cs') || htmlLang.startsWith('cz')) return 'cs';
+        return 'sk';
+      };
+
       const grid = document.getElementById('modelsGrid');
       const pagination = document.getElementById('modelsPagination');
-      if (!grid || !pagination) return;
-
-      const pageSize = Number(grid.getAttribute('data-page-size')) || 12;
-      const cards = Array.from(grid.querySelectorAll('[data-model-card]'));
+      const pageSize = grid ? Number(grid.getAttribute('data-page-size')) || 12 : 12;
+      const cards = grid ? Array.from(grid.querySelectorAll('[data-model-card]')) : [];
       const totalItems = cards.length;
       const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-      if (totalPages <= 1) return;
 
       const rangeLabel = document.getElementById('modelsRangeLabel');
-      const prevBtn = pagination.querySelector('[data-page-prev]');
-      const nextBtn = pagination.querySelector('[data-page-next]');
-      const pageBtns = Array.from(pagination.querySelectorAll('[data-page-btn]'));
+      const prevBtn = pagination?.querySelector('[data-page-prev]');
+      const nextBtn = pagination?.querySelector('[data-page-next]');
+      const pageBtns = pagination ? Array.from(pagination.querySelectorAll('[data-page-btn]')) : [];
       const modelsSection = document.getElementById('modely');
 
       let currentPage = 1;
+      let currentLang = detectLang();
+
+      const applyLangToDom = (lang) => {
+        currentLang = DICT[lang] ? lang : 'sk';
+        const t = DICT[currentLang];
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (key && t[key]) el.textContent = t[key];
+        });
+
+        document.querySelectorAll('[data-lang-sk]').forEach((el) => {
+          const val = el.getAttribute(`data-lang-${currentLang}`) || el.getAttribute('data-lang-sk');
+          if (val) el.textContent = val;
+        });
+
+        const bioFallback = document.querySelector('[data-bio-fallback]');
+        if (bioFallback) bioFallback.innerHTML = t.bioFallback;
+
+        document.querySelectorAll('[data-shared-gw]').forEach((el) => {
+          const gw = el.getAttribute('data-shared-gw') || '';
+          el.textContent = `${t.sharedGwPrefix} ${gw}`;
+        });
+
+        cards.forEach((card) => {
+          const code = card.getAttribute('data-model-code') || '';
+          const sub =
+            card.getAttribute(`data-sub-${currentLang}`) || card.getAttribute('data-sub-sk') || '';
+          const fallback =
+            card.getAttribute(`data-fallback-${currentLang}`) || card.getAttribute('data-fallback-sk') || '';
+          const year = card.getAttribute('data-year') || '';
+          const varCount = Number(card.getAttribute('data-variants') || 0);
+
+          const headingEl = card.querySelector('[data-card-heading]');
+          const headingText = code ? `${t.patternPrefix} ${code}` : fallback;
+          if (headingEl) headingEl.textContent = headingText;
+
+          const imgEl = card.querySelector('img');
+          if (imgEl) imgEl.alt = headingText;
+
+          const subEl = card.querySelector('[data-card-sub]');
+          if (subEl) {
+            if (code && sub && year) subEl.textContent = `${sub} • ${year}`;
+            else if (code && sub) subEl.textContent = sub;
+            else if (year) subEl.textContent = year;
+            else subEl.textContent = '';
+          }
+
+          const gwEl = card.querySelector('[data-gw-label]');
+          if (gwEl) {
+            const gwName = gwEl.getAttribute('data-gw-label') || '';
+            gwEl.textContent = gwName || t.unknownGw;
+          }
+
+          const varEl = card.querySelector('[data-variant-label]');
+          if (varEl) varEl.textContent = t.variants(varCount);
+        });
+
+        renderPage(currentPage, false);
+      };
 
       const renderPage = (page, shouldScroll = false) => {
+        if (!grid || totalItems === 0) return;
         currentPage = Math.max(1, Math.min(totalPages, page));
         const start = (currentPage - 1) * pageSize;
         const end = Math.min(start + pageSize, totalItems);
+        const t = DICT[currentLang];
 
         cards.forEach((card, idx) => {
           const visible = idx >= start && idx < end;
@@ -635,7 +888,10 @@ const relatedDesigners = (designers || [])
         });
 
         if (rangeLabel) {
-          rangeLabel.textContent = `Zobrazujem ${start + 1}–${end} z ${totalItems} modelov`;
+          rangeLabel.textContent =
+            totalPages > 1
+              ? t.range(start + 1, end, totalItems)
+              : `${totalItems} ${t.countModels(totalItems)}`;
         }
 
         if (prevBtn) prevBtn.disabled = currentPage === 1;
@@ -665,7 +921,18 @@ const relatedDesigners = (designers || [])
         });
       });
 
-      renderPage(1, false);
+      window.addEventListener('ga:langchange', (e) => {
+        const nextLang = e?.detail?.lang;
+        if (nextLang) applyLangToDom(String(nextLang).toLowerCase());
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (!e.key || e.key === 'ga_lang') {
+          applyLangToDom(detectLang());
+        }
+      });
+
+      applyLangToDom(currentLang);
     })();
   </script>
 </Layout>

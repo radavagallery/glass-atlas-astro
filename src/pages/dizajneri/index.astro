@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { loadAllGlassData } from '../../lib/supabase';
+import { pickLocalizedNote, type Lang } from '../../lib/i18n';
 
 const { designers = [], glassworks = [], items = [], variants = [] } = await loadAllGlassData();
 
@@ -31,6 +32,22 @@ const getSurname = (fullName: string) => {
   if (!cleaned) return '';
   const parts = cleaned.split(/\s+/).filter(Boolean);
   return parts[parts.length - 1] || cleaned;
+};
+
+const getLocalizedMap = (val: any): Record<Lang, string> => {
+  if (!val) return { sk: '', en: '', cs: '' };
+  if (typeof val === 'string') {
+    const t = val.trim();
+    return { sk: t, en: t, cs: t };
+  }
+  if (typeof val === 'object') {
+    const sk = String(pickLocalizedNote(val, 'sk') || '').trim();
+    const en = String(pickLocalizedNote(val, 'en') || sk || '').trim();
+    const cs = String(pickLocalizedNote(val, 'cs') || sk || '').trim();
+    return { sk, en, cs };
+  }
+  const t = String(val).trim();
+  return { sk: t, en: t, cs: t };
 };
 
 const itemsByDesignerKey = new Map<string, any[]>();
@@ -101,7 +118,7 @@ const designerEntries = (designers || [])
     }
 
     const itemCount = authorItems.length;
-    const totalUnits = itemCount + variantCount;
+    const totalVariantsForDesigner = variantCount;
 
     const sortedDecades = Array.from(decadesNum).sort((a, b) => a - b);
     const decadeRange =
@@ -134,8 +151,7 @@ const designerEntries = (designers || [])
       yearsLabel,
       previewImg,
       itemCount,
-      variantCount,
-      totalUnits,
+      variantCount: totalVariantsForDesigner,
       glassworks: gwList,
       decadeRange,
     };
@@ -168,49 +184,46 @@ const activeLetters = Array.from(new Set(designerEntries.map((c: any) => c.lette
 );
 
 const totalModelsLinked = featuredDesigners.reduce((sum: number, c: any) => sum + c.itemCount, 0);
-const totalVariantPhotos = featuredDesigners.reduce((sum: number, c: any) => sum + c.totalUnits, 0);
-
+const totalVariantPhotos = featuredDesigners.reduce((sum: number, c: any) => sum + c.variantCount, 0);
 const featuredCount = featuredDesigners.length;
-const featuredLabel =
-  featuredCount === 1
-    ? 'autor'
-    : featuredCount >= 2 && featuredCount <= 4
-      ? 'autori'
-      : 'autorov';
+
+const pageDescMap = getLocalizedMap(
+  'Prehľad autorov a dizajnérov československého autorského a hutného skla, ich sklární a modelov v katalógu Glass Atlas.'
+);
 ---
 
 <Layout
   title="Dizajnéri | Glass Atlas"
-  description="Prehľad autorov a dizajnérov československého autorského a hutného skla, ich sklární a modelov v katalógu Glass Atlas."
+  description={pageDescMap.sk}
 >
   <section class="fade-in space-y-9">
     <!-- Hlavička -->
     <div class="border-b border-forest-light pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
       <div class="space-y-2 max-w-2xl">
-        <p class="text-gold text-xs uppercase tracking-widest font-semibold">
+        <p class="text-gold text-xs uppercase tracking-widest font-semibold" data-i18n="eyebrow">
           Glass Atlas • Autorský register
         </p>
-        <h1 class="font-display text-4xl sm:text-5xl text-cream tracking-tight">
+        <h1 class="font-display text-4xl sm:text-5xl text-cream tracking-tight" data-i18n="title">
           Dizajnéri
         </h1>
-        <p class="text-sm text-cream/75 leading-relaxed">
+        <p class="text-sm text-cream/75 leading-relaxed" data-i18n="subtitle">
           Archív návrhárov československého hutného, lisovaného a brúseného skla. Zastúpení autori majú ukážku modelov, zvyšok je vedený v encyklopedickom registri.
         </p>
       </div>
 
-      <!-- 3 bubliny: 1. autori, 2. modely, 3. farebných prevedení -->
+      <!-- 3 bubliny: 1. autorov, 2. modelov, 3. farebných prevedení -->
       <div class="grid grid-cols-3 gap-3 shrink-0">
         <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
           <p class="font-display text-2xl text-gold">{designerEntries.length}</p>
-          <p class="text-[11px] text-cream/65">autorov</p>
+          <p class="text-[11px] text-cream/65" data-i18n="statAuthors">autorov</p>
         </div>
         <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
           <p class="font-display text-2xl text-gold">{totalModelsLinked}</p>
-          <p class="text-[11px] text-cream/65">modelov</p>
+          <p class="text-[11px] text-cream/65" data-i18n="statModels">modelov</p>
         </div>
         <div class="bg-forest-light/70 border border-forest-hover rounded-2xl px-4 py-3 text-center">
           <p class="font-display text-2xl text-gold">{totalVariantPhotos}</p>
-          <p class="text-[11px] text-cream/65">farebných prevedení</p>
+          <p class="text-[11px] text-cream/65" data-i18n="statVariants">farebných prevedení</p>
         </div>
       </div>
     </div>
@@ -225,6 +238,7 @@ const featuredLabel =
           id="designerSearchInput"
           type="search"
           placeholder="Hľadať autora..."
+          data-i18n-placeholder="searchPlaceholder"
           style="width: 280px; flex-shrink: 1; min-width: 140px; height: 42px; padding: 0 14px;"
           class="bg-forest border border-forest-hover focus:border-gold/70 rounded-xl text-sm text-cream placeholder:text-cream/45 focus:outline-none transition"
         />
@@ -234,7 +248,7 @@ const featuredLabel =
           style="width: 200px; flex-shrink: 0; height: 42px; padding: 0 12px;"
           class="bg-forest border border-forest-hover focus:border-gold/70 rounded-xl text-sm text-cream focus:outline-none transition cursor-pointer"
         >
-          <option value="">Všetky sklárne</option>
+          <option value="" data-i18n="allGlassworks">Všetky sklárne</option>
           {allGlassworkNames.map((gw) => (
             <option value={gw}>{gw}</option>
           ))}
@@ -243,6 +257,7 @@ const featuredLabel =
         <button
           id="resetDesignerFilters"
           type="button"
+          data-i18n="reset"
           style="flex-shrink: 0; height: 42px; padding: 0 16px;"
           class="appearance-none bg-forest hover:bg-forest-hover text-cream/80 hover:text-gold border border-forest-hover text-xs font-medium rounded-xl transition cursor-pointer"
         >
@@ -258,6 +273,7 @@ const featuredLabel =
         <button
           type="button"
           data-letter=""
+          data-i18n="allLetters"
           class="letter-btn appearance-none shrink-0 h-9 px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-gold text-forest cursor-pointer transition"
         >
           Všetko
@@ -274,15 +290,19 @@ const featuredLabel =
       </div>
     </div>
 
-    <!-- 1. ÚROVEŇ: Zastúpení autori (3 stĺpce, iba jedna náhľadová fotka) -->
+    <!-- 1. ÚROVEŇ: Zastúpení autori -->
     {featuredDesigners.length > 0 && (
       <div class="space-y-4">
         <div class="flex items-baseline justify-between gap-4">
-          <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight">
+          <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight" data-i18n="featuredHeading">
             Zastúpení autori
           </h2>
-          <span class="text-xs text-cream/55 font-medium">
-            {featuredCount} {featuredLabel} s katalogizovanými modelmi
+          <span
+            id="featuredCountLabel"
+            data-count={featuredCount}
+            class="text-xs text-cream/55 font-medium"
+          >
+            {featuredCount} autorov s katalogizovanými modelmi
           </span>
         </div>
 
@@ -328,9 +348,9 @@ const featuredLabel =
                         &rarr;
                       </span>
                     </div>
-                    <p class="text-xs text-cream/70">
+                    <p class="text-xs text-cream/70" data-card-models={d.itemCount}>
                       <strong class="text-cream font-semibold">{d.itemCount}</strong>{' '}
-                      {d.itemCount === 1 ? 'model' : d.itemCount >= 2 && d.itemCount <= 4 ? 'modely' : 'modelov'}
+                      <span data-models-word>{d.itemCount === 1 ? 'model' : 'modelov'}</span>
                     </p>
                   </div>
                 </div>
@@ -370,14 +390,18 @@ const featuredLabel =
       <div id="registerSection" class="space-y-5 pt-4 border-t border-forest-light">
         <div class="flex items-baseline justify-between gap-4">
           <div>
-            <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight">
+            <h2 class="font-display text-2xl sm:text-3xl text-cream tracking-tight" data-i18n="registerHeading">
               Kompletný register autorov
             </h2>
-            <p class="text-xs text-cream/60 mt-0.5">
+            <p class="text-xs text-cream/60 mt-0.5" data-i18n="registerSubtitle">
               Autori zatiaľ bez nahratých modelov v katalógu
             </p>
           </div>
-          <span class="text-xs text-cream/55 font-medium shrink-0">
+          <span
+            id="registerCountLabel"
+            data-count={registerDesigners.length}
+            class="text-xs text-cream/55 font-medium shrink-0"
+          >
             {registerDesigners.length} mien
           </span>
         </div>
@@ -429,13 +453,123 @@ const featuredLabel =
       </div>
     )}
 
-    <p id="noDesignersMsg" class="hidden text-center text-sm text-cream/60 py-10">
+    <p id="noDesignersMsg" class="hidden text-center text-sm text-cream/60 py-10" data-i18n="noResults">
       Žiadny dizajnér nezodpovedá zadanému filtru.
     </p>
   </section>
 
   <script is:inline>
     (() => {
+      const DICT = {
+        sk: {
+          eyebrow: 'Glass Atlas • Autorský register',
+          title: 'Dizajnéri',
+          subtitle:
+            'Archív návrhárov československého hutného, lisovaného a brúseného skla. Zastúpení autori majú ukážku modelov, zvyšok je vedený v encyklopedickom registri.',
+          statAuthors: 'autorov',
+          statModels: 'modelov',
+          statVariants: 'farebných prevedení',
+          searchPlaceholder: 'Hľadať autora...',
+          allGlassworks: 'Všetky sklárne',
+          reset: 'Reset',
+          allLetters: 'Všetko',
+          featuredHeading: 'Zastúpení autori',
+          registerHeading: 'Kompletný register autorov',
+          registerSubtitle: 'Autori zatiaľ bez nahratých modelov v katalógu',
+          noResults: 'Žiadny dizajnér nezodpovedá zadanému filtru.',
+          featuredCount: (n) =>
+            n === 1 ? '1 autor s katalogizovanými modelmi' : `${n} autorov s katalogizovanými modelmi`,
+          registerCount: (n) => (n === 1 ? '1 meno' : n >= 2 && n <= 4 ? `${n} mená` : `${n} mien`),
+          modelWord: (n) => (n === 1 ? 'model' : n >= 2 && n <= 4 ? 'modely' : 'modelov'),
+        },
+        en: {
+          eyebrow: 'Glass Atlas • Author Registry',
+          title: 'Designers',
+          subtitle:
+            'Archive of Czechoslovak studio, pressed, and cut glass designers. Featured authors have sample models, others are listed in the encyclopedic index.',
+          statAuthors: 'authors',
+          statModels: 'models',
+          statVariants: 'color variants',
+          searchPlaceholder: 'Search author...',
+          allGlassworks: 'All glassworks',
+          reset: 'Reset',
+          allLetters: 'All',
+          featuredHeading: 'Featured authors',
+          registerHeading: 'Complete author index',
+          registerSubtitle: 'Authors without catalogued models yet',
+          noResults: 'No designer matches the selected filter.',
+          featuredCount: (n) =>
+            n === 1 ? '1 author with catalogued models' : `${n} authors with catalogued models`,
+          registerCount: (n) => (n === 1 ? '1 name' : `${n} names`),
+          modelWord: (n) => (n === 1 ? 'model' : 'models'),
+        },
+        cs: {
+          eyebrow: 'Glass Atlas • Autorský rejstřík',
+          title: 'Designéři',
+          subtitle:
+            'Archiv návrhářů československého hutního, lisovaného a broušeného skla. Zastoupení autoři mají ukázku modelů, zbytek je veden v encyklopedickém rejstříku.',
+          statAuthors: 'autorů',
+          statModels: 'modelů',
+          statVariants: 'barevných provedení',
+          searchPlaceholder: 'Hledat autora...',
+          allGlassworks: 'Všechny sklárny',
+          reset: 'Reset',
+          allLetters: 'Vše',
+          featuredHeading: 'Zastoupení autoři',
+          registerHeading: 'Kompletní rejstřík autorů',
+          registerSubtitle: 'Autoři zatím bez nahraných modelů v katalogu',
+          noResults: 'Žádný designér neodpovídá zadanému filtru.',
+          featuredCount: (n) =>
+            n === 1 ? '1 autor s katalogizovanými modely' : `${n} autorů s katalogizovanými modely`,
+          registerCount: (n) => (n === 1 ? '1 jméno' : n >= 2 && n <= 4 ? `${n} jména` : `${n} jmen`),
+          modelWord: (n) => (n === 1 ? 'model' : n >= 2 && n <= 4 ? 'modely' : 'modelů'),
+        },
+      };
+
+      const detectLang = () => {
+        try {
+          const saved = (localStorage.getItem('ga_lang') || '').toLowerCase();
+          if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+        } catch {}
+        const htmlLang = (document.documentElement.lang || '').toLowerCase();
+        if (htmlLang.startsWith('en')) return 'en';
+        if (htmlLang.startsWith('cs') || htmlLang.startsWith('cz')) return 'cs';
+        return 'sk';
+      };
+
+      const applyLang = (lang) => {
+        const code = DICT[lang] ? lang : 'sk';
+        const t = DICT[code];
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (key && typeof t[key] === 'string') el.textContent = t[key];
+        });
+
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+          const key = el.getAttribute('data-i18n-placeholder');
+          if (key && typeof t[key] === 'string') el.setAttribute('placeholder', t[key]);
+        });
+
+        const featuredLabel = document.getElementById('featuredCountLabel');
+        if (featuredLabel) {
+          const n = Number(featuredLabel.getAttribute('data-count') || 0);
+          featuredLabel.textContent = t.featuredCount(n);
+        }
+
+        const registerLabel = document.getElementById('registerCountLabel');
+        if (registerLabel) {
+          const n = Number(registerLabel.getAttribute('data-count') || 0);
+          registerLabel.textContent = t.registerCount(n);
+        }
+
+        document.querySelectorAll('[data-card-models]').forEach((el) => {
+          const n = Number(el.getAttribute('data-card-models') || 0);
+          const wordEl = el.querySelector('[data-models-word]');
+          if (wordEl) wordEl.textContent = t.modelWord(n);
+        });
+      };
+
       const searchInput = document.getElementById('designerSearchInput');
       const gwSelect = document.getElementById('designerGlassworkFilter');
       const resetBtn = document.getElementById('resetDesignerFilters');
@@ -512,6 +646,19 @@ const featuredLabel =
         activeLetter = '';
         applyFilters();
       });
+
+      window.addEventListener('ga:langchange', (e) => {
+        const nextLang = e?.detail?.lang;
+        if (nextLang) applyLang(String(nextLang).toLowerCase());
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (!e.key || e.key === 'ga_lang') {
+          applyLang(detectLang());
+        }
+      });
+
+      applyLang(detectLang());
     })();
   </script>
 </Layout>
