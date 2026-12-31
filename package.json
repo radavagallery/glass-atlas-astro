@@ -19,6 +19,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.2",
     "cf": "^1.4.0",
+    "heic2any": "^0.0.4",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {

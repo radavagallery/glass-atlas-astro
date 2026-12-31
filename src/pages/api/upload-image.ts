@@ -3,16 +3,8 @@ import { env as cfEnv } from "cloudflare:workers";
 
 export const prerender = false;
 
-const ALLOWED_EXTENSIONS = new Set([
-  "jpg",
-  "jpeg",
-  "png",
-  "webp",
-  "avif",
-  "gif",
-  "heic",
-  "heif",
-]);
+const ALLOWED_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "avif", "gif"]);
+const HEIC_EXTENSIONS = new Set(["heic", "heif"]);
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 type RuntimeEnv = Record<string, unknown> & {
@@ -135,10 +127,6 @@ const resolveContentType = (file: File, ext: string): string => {
   switch (ext) {
     case "jpg":
       return "image/jpeg";
-    case "heic":
-      return "image/heic";
-    case "heif":
-      return "image/heif";
     case "svg":
       return "image/svg+xml";
     default:
@@ -194,6 +182,17 @@ export const POST: APIRoute = async ({ request }) => {
 
   const rawExt = (file.name.split(".").pop() || "webp").toLowerCase();
   const ext = rawExt === "jpeg" ? "jpg" : rawExt;
+
+  if (HEIC_EXTENSIONS.has(ext)) {
+    return jsonResponse(
+      {
+        error: "HEIC/HEIF must be converted to WebP or JPEG before upload",
+        code: "HEIC_CONVERSION_REQUIRED",
+      },
+      415
+    );
+  }
+
   if (!ALLOWED_EXTENSIONS.has(ext)) {
     return jsonResponse({ error: "Unsupported image format" }, 415);
   }
@@ -224,11 +223,8 @@ export const POST: APIRoute = async ({ request }) => {
     return jsonResponse({ error: "R2 upload failed", detail }, 502);
   }
 
-  const isHeic = ext === "heic" || ext === "heif";
-
   return jsonResponse({
     key,
     url: `${publicBase}/${key}`,
-    needsClientConversion: isHeic,
   });
 };
