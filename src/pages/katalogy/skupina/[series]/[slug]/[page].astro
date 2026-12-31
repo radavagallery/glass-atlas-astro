@@ -2,170 +2,666 @@
 import Layout from '../../../../../layouts/Layout.astro';
 import { loadAllGlassData, buildCatalogues } from '../../../../../lib/supabase';
 
-export async function getStaticPaths() {
-  const slugifyLocal = (str: string): string =>
-    String(str || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+export const prerender = false;
 
-  const getSeriesNameLocal = (cat: any): string => {
-    const raw =
-      cat?.series ||
-      cat?.group_name ||
-      cat?.groupName ||
-      cat?.collection ||
-      cat?.glasswork ||
-      cat?.glassworkName ||
-      '';
-    const trimmed = String(raw).trim();
-    if (trimmed) return trimmed;
+const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
+const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
 
-    const title = String(cat?.title || '').trim();
-    const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
-    return match ? match[1].trim() : title || 'Ostatné';
-  };
+const slugifyLocal = (str: string): string =>
+  String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 
-  const data = await loadAllGlassData();
-  const catalogues = buildCatalogues(data);
-  const paths: any[] = [];
-  const seenCatalogueSlugs = new Set<string>();
+const getSeriesNameLocal = (cat: any): string => {
+  const raw =
+    cat?.series ||
+    cat?.group_name ||
+    cat?.groupName ||
+    cat?.collection ||
+    cat?.glasswork ||
+    cat?.glassworkName ||
+    '';
+  const trimmed = String(raw).trim();
+  if (trimmed) return trimmed;
 
-  for (const catalogue of catalogues) {
-    const seriesName = getSeriesNameLocal(catalogue);
-    const series = slugifyLocal(seriesName) || 'ostatne';
-    const baseSlug = catalogue?.slug || slugifyLocal(catalogue?.title || catalogue?.id || 'katalog');
-    let slug = baseSlug;
-    let catCounter = 2;
-    while (seenCatalogueSlugs.has(`${series}/${slug}`)) {
-      slug = `${baseSlug}-${catCounter++}`;
-    }
-    seenCatalogueSlugs.add(`${series}/${slug}`);
+  const title = String(cat?.title || '').trim();
+  const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
+  return match ? match[1].trim() : title || 'Ostatné';
+};
+
+const formatMissingMessage = (count: number): string => {
+  const n = Math.abs(Number(count) || 0);
+  if (n === 1) return 'Chýba ešte 1 váza do plného stavu.';
+  if (n >= 2 && n <= 4) return `Chýbajú ešte ${n} vázy do plného stavu.`;
+  return `Chýba ešte ${n} váz do plného stavu.`;
+};
+
+type PageNavItem = {
+  href: string;
+  label: string;
+  pageNum: number | string;
+  imageUrl: string;
+  isMatch: boolean;
+};
+
+const { series = '', slug = '', page: pageParam = '' } = Astro.params;
+const data = await loadAllGlassData();
+const catalogues = buildCatalogues(data);
+
+let matchedCatalogue: any = null;
+let matchedPage: any = null;
+let seriesName = series;
+let safeSlug = slug;
+let prevPage: PageNavItem | null = null;
+let nextPage: PageNavItem | null = null;
+let pageNav: PageNavItem[] = [];
+
+const seenCatalogueSlugs = new Set<string>();
+for (const catalogue of catalogues) {
+  const sName = getSeriesNameLocal(catalogue);
+  const sSlug = slugifyLocal(sName) || 'ostatne';
+  const baseSlug = catalogue?.slug || slugifyLocal(catalogue?.title || catalogue?.id || 'katalog');
+  let cSlug = baseSlug;
+  let catCounter = 2;
+  while (seenCatalogueSlugs.has(`${sSlug}/${cSlug}`)) {
+    cSlug = `${baseSlug}-${catCounter++}`;
+  }
+  seenCatalogueSlugs.add(`${sSlug}/${cSlug}`);
+
+  if (sSlug === series && (cSlug === slug || String(catalogue?.id) === slug)) {
+    matchedCatalogue = catalogue;
+    seriesName = sName;
+    safeSlug = cSlug;
 
     const pages = Array.isArray(catalogue?.pages) ? catalogue.pages : [];
     const seenPageSlugs = new Map<string, number>();
 
-    pages.forEach((page: any, index: number) => {
-      const pageNum = page?.page_number ?? page?.pageNumber ?? index + 1;
-      const basePageSlug = `strana-${pageNum}`;
+    pages.forEach((p: any, index: number) => {
+      const pNum = p?.page_number ?? p?.pageNumber ?? index + 1;
+      const basePageSlug = `strana-${pNum}`;
       const count = (seenPageSlugs.get(basePageSlug) || 0) + 1;
       seenPageSlugs.set(basePageSlug, count);
-      const pageSlug = count === 1 ? basePageSlug : `${basePageSlug}-${count}`;
-
-      paths.push({
-        params: { series, slug, page: pageSlug },
-        props: {
-          series,
-          seriesName,
-          catalogue: { ...catalogue, _safeSlug: slug },
-          page,
-          pageNum,
-        },
+      const pSlug = count === 1 ? basePageSlug : `${basePageSlug}-${count}`;
+      const href = `/katalogy/skupina/${sSlug}/${cSlug}/${pSlug}/`;
+      const isMatch = pSlug === pageParam;
+      if (isMatch) {
+        matchedPage = p;
+      }
+      pageNav.push({
+        href,
+        label: `Strana ${pNum}`,
+        pageNum: pNum,
+        imageUrl: p?.image_url || p?.imageUrl || '',
+        isMatch,
       });
     });
-  }
 
-  return paths;
+    const idx = pageNav.findIndex((x) => x.isMatch);
+    if (idx > 0) prevPage = pageNav[idx - 1];
+    if (idx >= 0 && idx < pageNav.length - 1) nextPage = pageNav[idx + 1];
+    break;
+  }
 }
 
-const { series, seriesName, catalogue, page, pageNum } = Astro.props;
-const editionLabel = catalogue?.year ? `${seriesName} ${catalogue.year}` : catalogue?.title || '';
-const imgUrl = page?.image_url || page?.imageUrl || '';
-const entries = Array.isArray(page?.items) ? page.items : [];
-const expectedRaw = Number(page?.expected_items_count ?? page?.expectedItemsCount ?? 0);
+let entries: any[] = Array.isArray(matchedPage?.items) ? matchedPage.items : [];
+let dbExpectedCount = 0;
+
+if (matchedPage?.id !== undefined && matchedPage?.id !== null) {
+  try {
+    const headers = {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+    };
+
+    const pageRes = await fetch(
+      `${SUPABASE_URL}/catalogue_pages?id=eq.${encodeURIComponent(String(matchedPage.id))}&select=id,expected_items_count,image_url`,
+      { headers }
+    );
+    if (pageRes.ok) {
+      const pageRows = await pageRes.json();
+      const row = Array.isArray(pageRows) ? pageRows[0] : null;
+      if (row) {
+        dbExpectedCount = Number(row.expected_items_count ?? 0) || 0;
+        if (row.image_url) matchedPage.image_url = row.image_url;
+      }
+    }
+
+    const linkRes = await fetch(
+      `${SUPABASE_URL}/catalogue_page_items?page_id=eq.${encodeURIComponent(String(matchedPage.id))}&select=item_id,sort_order&order=sort_order.asc`,
+      { headers }
+    );
+    if (linkRes.ok) {
+      const links = await linkRes.json();
+      if (Array.isArray(links) && links.length > 0) {
+        const itemIds = [...new Set(links.map((l: any) => l.item_id).filter(Boolean))];
+        const itemsById = new Map<string, any>();
+        const varsByItem = new Map<string, any[]>();
+
+        if (itemIds.length > 0) {
+          const encodedIds = encodeURIComponent(itemIds.join(',')).replace(/%2C/g, ',');
+          const [itemsRes, varsRes] = await Promise.all([
+            fetch(`${SUPABASE_URL}/items?id=in.(${encodedIds})`, { headers }),
+            fetch(
+              `${SUPABASE_URL}/item_variants?item_id=in.(${encodedIds})&select=item_id,thumb_url,image_url,color,height_cm`,
+              { headers }
+            ),
+          ]);
+
+          if (itemsRes.ok) {
+            for (const it of await itemsRes.json()) {
+              itemsById.set(String(it.id), it);
+            }
+          }
+          if (varsRes.ok) {
+            for (const v of await varsRes.json()) {
+              const list = varsByItem.get(String(v.item_id)) || [];
+              list.push(v);
+              varsByItem.set(String(v.item_id), list);
+            }
+          }
+        }
+
+        entries = links
+          .map((l: any, idx: number) => {
+            const item = itemsById.get(String(l.item_id)) || {};
+            const variants = varsByItem.get(String(l.item_id)) || [];
+            const firstVar = variants[0] || {};
+            const thumbUrl = firstVar.thumb_url || firstVar.image_url || item.thumb_url || item.image_url || '';
+            const sortOrder = l.sort_order === null || l.sort_order === undefined ? null : Number(l.sort_order);
+            return {
+              id: item.id || l.item_id,
+              slug: item.slug || item.id || l.item_id,
+              title: item.title || item.model_code || l.item_id,
+              model_code: item.model_code || '',
+              color: firstVar.color || '',
+              height_cm: firstVar.height_cm ?? null,
+              thumbUrl,
+              imageUrl: firstVar.image_url || item.image_url || thumbUrl,
+              sort_order: sortOrder,
+              _idx: idx,
+            };
+          })
+          .sort((a: any, b: any) => {
+            const ao = a.sort_order ?? Number.MAX_SAFE_INTEGER;
+            const bo = b.sort_order ?? Number.MAX_SAFE_INTEGER;
+            if (ao !== bo) return ao - bo;
+            return a._idx - b._idx;
+          });
+      }
+    }
+  } catch {
+    // Fallback na prípadné položky z buildCatalogues
+  }
+}
+
+if (!matchedCatalogue || !matchedPage) {
+  Astro.response.status = 404;
+}
+
+const pageNum = matchedPage?.page_number ?? matchedPage?.pageNumber ?? 1;
+const editionLabel = matchedCatalogue?.year
+  ? `${seriesName} ${matchedCatalogue.year}`
+  : matchedCatalogue?.title || '';
+const imgUrl = matchedPage?.image_url || matchedPage?.imageUrl || '';
+
+// Doplň aktuálne imageUrl pre aktívnu stránku do zoznamu prepínania
+pageNav = pageNav.map((nav) => (nav.isMatch && imgUrl ? { ...nav, imageUrl: imgUrl } : nav));
+
+const expectedRaw =
+  dbExpectedCount ||
+  Number(matchedPage?.expected_items_count ?? matchedPage?.expectedItemsCount ?? 0);
 const withPhotoCount = entries.filter((it: any) =>
   Boolean(it?.thumbUrl || it?.imageUrl || it?.image_url)
 ).length;
 const denom = expectedRaw > 0 ? expectedRaw : entries.length;
 const isComplete = denom > 0 && withPhotoCount >= denom;
+const progressPct = denom > 0 ? Math.min(100, Math.round((withPhotoCount / denom) * 100)) : 0;
+const remainingPhotosCount = Math.max(0, denom - withPhotoCount);
+
+// Slotovanie podľa reálneho sort_order zo Supabase (ak je > 0)
+const usedOrders = new Set<number>(
+  entries
+    .map((e: any) => e.sort_order)
+    .filter((n: any): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0)
+);
+const missingSlots: number[] = [];
+if (denom > 0) {
+  for (let pos = 1; pos <= denom; pos++) {
+    if (!usedOrders.has(pos) && missingSlots.length < Math.max(0, denom - entries.length)) {
+      missingSlots.push(pos);
+    }
+  }
+}
+
+type SlotCard =
+  | { kind: 'item'; pos: number; item: any }
+  | { kind: 'empty'; pos: number };
+
+const slotCards: SlotCard[] = [];
+const byOrder = new Map<number, any[]>();
+
+for (const it of entries) {
+  const ord = typeof it?.sort_order === 'number' && Number.isFinite(it.sort_order) ? it.sort_order : null;
+  if (ord !== null && ord > 0) {
+    const list = byOrder.get(ord) || [];
+    list.push(it);
+    byOrder.set(ord, list);
+  }
+}
+
+const maxPos = Math.max(denom, ...Array.from(byOrder.keys()), 0);
+
+const emittedItemIds = new Set<string>();
+for (let pos = 1; pos <= maxPos; pos++) {
+  const itemsAtPos = byOrder.get(pos) || [];
+  if (itemsAtPos.length > 0) {
+    for (const it of itemsAtPos) {
+      slotCards.push({ kind: 'item', pos, item: it });
+      emittedItemIds.add(String(it.id));
+    }
+  } else if (pos <= denom && missingSlots.includes(pos)) {
+    slotCards.push({ kind: 'empty', pos });
+  }
+}
+
+for (const it of entries) {
+  if (!emittedItemIds.has(String(it.id))) {
+    slotCards.push({
+      kind: 'item',
+      pos: it?.sort_order ?? slotCards.length + 1,
+      item: it,
+    });
+  }
+}
+
+const splitIndex = Math.ceil(slotCards.length / 2);
+const leftColumnSlots = slotCards.slice(0, splitIndex);
+const rightColumnSlots = slotCards.slice(splitIndex);
+
+const lightboxPages = pageNav.filter((p) => Boolean(p.imageUrl));
+const initialLightboxIdx = Math.max(
+  0,
+  lightboxPages.findIndex((p) => p.isMatch)
+);
 ---
 
 <Layout title={`${editionLabel} – Strana ${pageNum} | Glass Atlas`}>
-  <section class="fade-in space-y-8">
-    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
-      <a href="/" class="hover:text-gold transition">Domov</a>
-      <span>/</span>
-      <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
-      <span>/</span>
-      <a href={`/katalogy/skupina/${series}/`} class="hover:text-gold transition">{seriesName}</a>
-      <span>/</span>
-      <a href={`/katalogy/skupina/${series}/${catalogue._safeSlug}/`} class="hover:text-gold transition">
-        {editionLabel}
-      </a>
-      <span>/</span>
-      <span class="text-gold font-semibold">Strana {pageNum}</span>
-    </nav>
+  <section class="fade-in space-y-6">
+    <!-- Breadcrumb + navigácia medzi stranami -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
+        <a href="/" class="hover:text-gold transition">Domov</a>
+        <span>/</span>
+        <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
+        <span>/</span>
+        <a href={`/katalogy/skupina/${series}/`} class="hover:text-gold transition">{seriesName}</a>
+        <span>/</span>
+        <a href={`/katalogy/skupina/${series}/${safeSlug}/`} class="hover:text-gold transition">
+          {editionLabel}
+        </a>
+        <span>/</span>
+        <span class="text-gold font-semibold">Strana {pageNum}</span>
+      </nav>
 
-    <div class="border-b border-forest-light pb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p class="text-gold text-xs uppercase tracking-widest font-semibold">{editionLabel}</p>
-        <h1 class="font-display text-4xl text-cream mt-1">Strana {pageNum}</h1>
+      <div class="flex items-center gap-2 text-xs">
+        {prevPage ? (
+          <a
+            href={prevPage.href}
+            class="px-3 py-1.5 rounded-full bg-forest-light/70 border border-forest-hover hover:border-gold/60 text-cream/85 hover:text-gold transition"
+          >
+            ← Strana {prevPage.pageNum}
+          </a>
+        ) : null}
+        {nextPage ? (
+          <a
+            href={nextPage.href}
+            class="px-3 py-1.5 rounded-full bg-forest-light/70 border border-forest-hover hover:border-gold/60 text-cream/85 hover:text-gold transition"
+          >
+            Strana {nextPage.pageNum} →
+          </a>
+        ) : null}
       </div>
-      {denom > 0 && (
-        <span
-          class={`text-xs font-semibold px-3 py-1 rounded-full border ${
-            isComplete
-              ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200'
-              : 'bg-forest border-gold/50 text-gold'
-          }`}
-        >
-          {withPhotoCount}/{denom} váz
-        </span>
-      )}
     </div>
 
-    {denom > 0 && (
-      <div
-        class={`rounded-2xl px-4 py-3 text-sm border ${
-          isComplete
-            ? 'bg-emerald-950/45 border-emerald-400/50 text-emerald-200'
-            : 'bg-forest-light/60 border-gold/50 text-cream'
-        }`}
-      >
-        {isComplete
-          ? 'Ďakujeme, že ste nám pomohli s katalogizáciou tejto strany.'
-          : 'Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.'}
+    <!-- Rýchly prepínač skenov / strán katalógu -->
+    {pageNav.length > 1 && (
+      <div class="bg-forest-light/35 border border-forest-hover rounded-2xl px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
+        <span class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold shrink-0 mr-1">
+          Skeny katalógu:
+        </span>
+        {pageNav.map((nav) => (
+          <a
+            href={nav.href}
+            class={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${
+              nav.isMatch
+                ? 'bg-gold/15 border-gold text-gold font-semibold'
+                : 'bg-forest/65 border-forest-hover text-cream/75 hover:text-gold hover:border-gold/50'
+            }`}
+          >
+            {nav.pageNum}
+          </a>
+        ))}
       </div>
     )}
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-6 bg-forest-light/55 border border-forest-hover rounded-2xl overflow-hidden">
-        {imgUrl ? (
-          <img
-            src={imgUrl}
-            alt={`${editionLabel} – strana ${pageNum}`}
-            onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
-            class="w-full h-auto object-contain"
-          />
-        ) : null}
-        <div
-          class={`${imgUrl ? 'hidden' : 'flex'} aspect-[3/4] items-center justify-center text-xs text-cream/40`}
-        >
-          Bez skenu strany
-        </div>
+    <!-- Reprezentatívna hlavička + stav kompletácie -->
+    <header class="bg-forest-light/50 border border-forest-hover rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <div class="space-y-1.5">
+        <p class="text-gold text-xs uppercase tracking-[0.2em] font-semibold">{editionLabel}</p>
+        <h1 class="font-display text-4xl sm:text-5xl text-cream tracking-tight">Strana {pageNum}</h1>
+        {denom > 0 && (
+          <p class="text-sm text-cream/75 max-w-2xl pt-1">
+            {isComplete
+              ? 'Ďakujeme za pomoc s katalogizáciou tejto strany.'
+              : 'Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.'}
+          </p>
+        )}
       </div>
 
-      <div class="lg:col-span-6 bg-forest-light/55 border border-forest-hover rounded-2xl p-5 space-y-4">
-        <h2 class="font-display text-2xl text-gold">Priradené vázy na strane</h2>
-        {entries.length === 0 ? (
-          <p class="text-sm text-cream/65">Na tejto strane zatiaľ nie sú priradené vázy.</p>
+      {denom > 0 && (
+        <div
+          class={`lg:w-72 rounded-2xl p-4 border shrink-0 ${
+            isComplete
+              ? 'bg-emerald-950/40 border-emerald-400/40'
+              : 'bg-forest/70 border-gold/40'
+          }`}
+        >
+          <div class="flex items-center justify-between gap-2 text-xs font-semibold mb-2">
+            <span class={isComplete ? 'text-emerald-200' : 'text-gold'}>Kompletácia strany</span>
+            <span
+              class={`px-2.5 py-0.5 rounded-full border ${
+                isComplete
+                  ? 'bg-emerald-950/80 border-emerald-400/50 text-emerald-200'
+                  : 'bg-forest border-gold/50 text-gold'
+              }`}
+            >
+              {withPhotoCount}/{denom} váz
+            </span>
+          </div>
+          <div class="h-2 w-full rounded-full bg-forest overflow-hidden border border-forest-hover">
+            <div
+              class={`h-full transition-all ${isComplete ? 'bg-emerald-400' : 'bg-gold'}`}
+              style={`width: ${progressPct}%`}
+            />
+          </div>
+          <p class="text-[11px] text-cream/60 mt-2">
+            {isComplete
+              ? 'Všetky očakávané pozície majú fotku.'
+              : formatMissingMessage(remainingPhotosCount)}
+          </p>
+        </div>
+      )}
+    </header>
+
+    <!-- Hlavné rozloženie: archívny sken vľavo, kartotéka váz vpravo -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <figure class="xl:col-span-6 bg-forest-light/45 border border-forest-hover rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs uppercase tracking-widest text-gold font-semibold">Archívny sken</span>
+          <div class="flex items-center gap-2">
+            {prevPage ? (
+              <a
+                href={prevPage.href}
+                title={`Predošlý sken (Strana ${prevPage.pageNum})`}
+                class="text-xs text-cream/80 hover:text-gold border border-forest-hover hover:border-gold/60 bg-forest/70 px-2.5 py-1 rounded-full transition"
+              >
+                ←
+              </a>
+            ) : null}
+            {nextPage ? (
+              <a
+                href={nextPage.href}
+                title={`Ďalší sken (Strana ${nextPage.pageNum})`}
+                class="text-xs text-cream/80 hover:text-gold border border-forest-hover hover:border-gold/60 bg-forest/70 px-2.5 py-1 rounded-full transition"
+              >
+                →
+              </a>
+            ) : null}
+            {imgUrl && (
+              <button
+                type="button"
+                id="openScanLightboxBtn"
+                class="text-xs text-cream/80 hover:text-gold border border-forest-hover hover:border-gold/60 bg-forest/70 px-3 py-1 rounded-full transition cursor-pointer"
+              >
+                Zväčšiť sken ⤢
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div class="relative rounded-2xl bg-forest/90 border border-forest-hover/80 overflow-hidden shadow-inner">
+          {imgUrl ? (
+            <img
+              id="catalogueScanImg"
+              src={imgUrl}
+              alt={`${editionLabel} – strana ${pageNum}`}
+              onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+              class="w-full max-h-[72vh] object-contain mx-auto cursor-zoom-in"
+            />
+          ) : null}
+          <div
+            class={`${imgUrl ? 'hidden' : 'flex'} aspect-[3/4] items-center justify-center text-xs text-cream/40`}
+          >
+            Bez skenu strany
+          </div>
+        </div>
+
+        <figcaption class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-cream/55 px-1">
+          <span>{editionLabel} • Strana {pageNum}</span>
+          <span>Priradené kusy: {entries.length}</span>
+        </figcaption>
+      </figure>
+
+      <div class="xl:col-span-6 bg-forest-light/45 border border-forest-hover rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-2 border-b border-forest-hover pb-3.5">
+          <div>
+            <p class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold">Kartotéka</p>
+            <h2 class="font-display text-2xl sm:text-3xl text-cream">Priradené vázy na strane</h2>
+          </div>
+          <span class="text-xs text-cream/60">{entries.length} položiek</span>
+        </div>
+
+        {slotCards.length === 0 ? (
+          <div class="rounded-2xl bg-forest/50 border border-forest-hover p-6 text-center space-y-2">
+            <p class="text-sm text-cream/75">Na tejto strane zatiaľ nie sú priradené vázy.</p>
+            <a href="/katalog/" class="inline-block text-xs font-semibold text-gold hover:underline">
+              Prejsť do katalógu →
+            </a>
+          </div>
         ) : (
-          <ul class="space-y-2 text-sm text-cream">
-            {entries.map((it: any) => (
-              <li class="bg-forest/55 border border-forest-hover rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span class="truncate">{it?.title || it?.model_code || it?.id}</span>
-                {it?.slug && (
-                  <a href={`/predmet/${it.slug}/`} class="text-xs text-gold hover:underline shrink-0">
-                    Detail →
-                  </a>
-                )}
-              </li>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+            {[leftColumnSlots, rightColumnSlots].map((columnSlots) => (
+              <div class="space-y-3.5">
+                {columnSlots.map((slot) => {
+                  if (slot.kind === 'empty') {
+                    return (
+                      <div class="rounded-2xl border border-dashed border-gold/35 bg-forest/25 p-3 flex items-center gap-3.5 text-cream/50">
+                        <div class="w-16 h-20 rounded-xl border border-dashed border-gold/30 shrink-0 flex items-center justify-center text-xs text-gold/70 font-semibold">
+                          #{slot.pos}
+                        </div>
+                        <div class="min-w-0 space-y-0.5">
+                          <p class="text-xs font-semibold text-gold/80">Voľná pozícia</p>
+                          <p class="text-[11px] text-cream/50 leading-snug">
+                            Zatiaľ nepriradený kus zo strany.
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const it = slot.item;
+                  const thumb = it?.thumbUrl || it?.imageUrl || it?.image_url || '';
+                  const orderLabel =
+                    it?.sort_order !== null && it?.sort_order !== undefined ? `#${it.sort_order}` : `#${slot.pos}`;
+                  const metaParts = [
+                    it?.model_code ? `Vzor ${it.model_code}` : '',
+                    it?.color || '',
+                    it?.height_cm ? `${it.height_cm} cm` : '',
+                  ].filter(Boolean);
+
+                  return (
+                    <a
+                      href={it?.slug ? `/predmet/${it.slug}/` : undefined}
+                      class="group bg-forest/65 hover:bg-forest border border-forest-hover hover:border-gold/60 rounded-2xl p-3 flex items-center gap-3.5 transition shadow-sm"
+                    >
+                      <div class="relative w-16 h-20 rounded-xl bg-forest-light/40 border border-forest-hover overflow-hidden shrink-0 flex items-center justify-center">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={it?.title || it?.id || 'Váza'}
+                            loading="lazy"
+                            class="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                          />
+                        ) : (
+                          <span class="text-[10px] text-cream/40">Bez</span>
+                        )}
+                        <span class="absolute top-1 left-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-forest/85 text-gold border border-gold/30">
+                          {orderLabel}
+                        </span>
+                      </div>
+
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <p class="text-sm font-semibold text-cream group-hover:text-gold transition line-clamp-2 leading-snug">
+                          {it?.title || it?.model_code || it?.id}
+                        </p>
+                        {metaParts.length > 0 && (
+                          <p class="text-[11px] text-cream/60 truncate">{metaParts.join(' • ')}</p>
+                        )}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-gold/90 pt-0.5">
+                          Detail <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+                        </span>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </div>
     </div>
+
+    <!-- Lightbox pre sken s prepínaním strán -->
+    {imgUrl && (
+      <div
+        id="scanLightbox"
+        data-pages={JSON.stringify(lightboxPages)}
+        data-initial-index={initialLightboxIdx}
+        data-edition={editionLabel}
+        class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm p-4 sm:p-8 flex items-center justify-center"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${editionLabel} – strana ${pageNum}`}
+      >
+        <div class="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center gap-3">
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-cream/80 px-1">
+            <span id="scanLightboxCaption">{editionLabel} – Strana {pageNum}</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                id="prevScanLightboxBtn"
+                class="px-3 py-1.5 rounded-full bg-forest border border-forest-hover hover:border-gold/60 text-cream hover:text-gold transition cursor-pointer disabled:opacity-35"
+              >
+                ← Predošlý sken
+              </button>
+              <button
+                type="button"
+                id="nextScanLightboxBtn"
+                class="px-3 py-1.5 rounded-full bg-forest border border-forest-hover hover:border-gold/60 text-cream hover:text-gold transition cursor-pointer disabled:opacity-35"
+              >
+                Ďalší sken →
+              </button>
+              <button
+                type="button"
+                id="closeScanLightboxBtn"
+                class="px-3.5 py-1.5 rounded-full bg-forest border border-gold/60 text-gold font-semibold hover:bg-forest-hover transition cursor-pointer"
+              >
+                Zavrieť (Esc)
+              </button>
+            </div>
+          </div>
+          <img
+            id="scanLightboxImg"
+            src={imgUrl}
+            alt={`${editionLabel} – strana ${pageNum}`}
+            class="max-h-[82vh] w-auto object-contain rounded-2xl border border-forest-hover bg-forest"
+          />
+        </div>
+      </div>
+    )}
   </section>
+
+  <script is:inline>
+    (() => {
+      const lightbox = document.getElementById('scanLightbox');
+      const openBtn = document.getElementById('openScanLightboxBtn');
+      const closeBtn = document.getElementById('closeScanLightboxBtn');
+      const prevBtn = document.getElementById('prevScanLightboxBtn');
+      const nextBtn = document.getElementById('nextScanLightboxBtn');
+      const lightboxImg = document.getElementById('scanLightboxImg');
+      const lightboxCaption = document.getElementById('scanLightboxCaption');
+      const scanImg = document.getElementById('catalogueScanImg');
+      if (!lightbox || !lightboxImg) return;
+
+      let pages = [];
+      try {
+        pages = JSON.parse(lightbox.dataset.pages || '[]');
+      } catch {
+        pages = [];
+      }
+      const edition = lightbox.dataset.edition || '';
+      let currentIdx = Number(lightbox.dataset.initialIndex || 0);
+
+      const syncLightbox = () => {
+        if (pages.length === 0) return;
+        currentIdx = Math.max(0, Math.min(pages.length - 1, currentIdx));
+        const p = pages[currentIdx];
+        if (p?.imageUrl) lightboxImg.src = p.imageUrl;
+        lightboxImg.alt = `${edition} – strana ${p?.pageNum ?? ''}`;
+        if (lightboxCaption) {
+          lightboxCaption.textContent = `${edition} – Strana ${p?.pageNum ?? ''} (${currentIdx + 1}/${pages.length})`;
+        }
+        if (prevBtn) prevBtn.disabled = currentIdx <= 0;
+        if (nextBtn) nextBtn.disabled = currentIdx >= pages.length - 1;
+      };
+
+      const open = () => {
+        syncLightbox();
+        lightbox.classList.remove('hidden');
+      };
+      const close = () => lightbox.classList.add('hidden');
+
+      openBtn?.addEventListener('click', open);
+      scanImg?.addEventListener('click', open);
+      closeBtn?.addEventListener('click', close);
+      prevBtn?.addEventListener('click', () => {
+        currentIdx -= 1;
+        syncLightbox();
+      });
+      nextBtn?.addEventListener('click', () => {
+        currentIdx += 1;
+        syncLightbox();
+      });
+
+      lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox) close();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (lightbox.classList.contains('hidden')) return;
+        if (e.key === 'Escape') close();
+        if (e.key === 'ArrowLeft' && currentIdx > 0) {
+          currentIdx -= 1;
+          syncLightbox();
+        }
+        if (e.key === 'ArrowRight' && currentIdx < pages.length - 1) {
+          currentIdx += 1;
+          syncLightbox();
+        }
+      });
+    })();
+  </script>
 </Layout>
