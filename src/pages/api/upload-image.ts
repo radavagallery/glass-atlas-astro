@@ -3,7 +3,16 @@ import { env as cfEnv } from "cloudflare:workers";
 
 export const prerender = false;
 
-const ALLOWED_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "avif", "gif"]);
+const ALLOWED_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "avif",
+  "gif",
+  "heic",
+  "heif",
+]);
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 type RuntimeEnv = Record<string, unknown> & {
@@ -119,6 +128,24 @@ const buildObjectKey = (formData: FormData, ext: string): string => {
   return `${folder}/${baseName}-${stamp}.${ext}`;
 };
 
+const resolveContentType = (file: File, ext: string): string => {
+  if (file.type && file.type !== "application/octet-stream") {
+    return file.type;
+  }
+  switch (ext) {
+    case "jpg":
+      return "image/jpeg";
+    case "heic":
+      return "image/heic";
+    case "heif":
+      return "image/heif";
+    case "svg":
+      return "image/svg+xml";
+    default:
+      return `image/${ext}`;
+  }
+};
+
 const isValidBearerToken = (authHeader: string, secret: string): boolean => {
   if (!secret || !authHeader.startsWith("Bearer ")) return false;
   const provided = authHeader.slice(7);
@@ -183,7 +210,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   const key = buildObjectKey(formData, ext);
   const body = new Uint8Array(await file.arrayBuffer());
-  const contentType = file.type || `image/${ext === "jpg" ? "jpeg" : ext}`;
+  const contentType = resolveContentType(file, ext);
 
   try {
     await bucket.put(key, body, {
@@ -197,8 +224,11 @@ export const POST: APIRoute = async ({ request }) => {
     return jsonResponse({ error: "R2 upload failed", detail }, 502);
   }
 
+  const isHeic = ext === "heic" || ext === "heif";
+
   return jsonResponse({
     key,
     url: `${publicBase}/${key}`,
+    needsClientConversion: isHeic,
   });
 };
