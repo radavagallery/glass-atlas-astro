@@ -81,15 +81,18 @@ const {
           </span>
         </a>
 
-        <!-- Vyhľadávanie v strede -->
-        <div class="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-md relative">
+        <!-- Vyhľadávanie v strede + zväčšená rozbaľovacia tabuľka výsledkov -->
+        <div id="headerSearchWrap" class="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-lg relative">
           <input
             id="headerSearchInput"
             type="search"
+            autocomplete="off"
             placeholder="Hľadať autora, vzor, skláreň..."
             data-i18n-placeholder="searchPlaceholder"
             aria-label="Hľadať v katalógu"
-            class="w-full bg-forest-light/90 border border-forest-hover focus:border-gold/70 rounded-full pl-10 pr-4 py-2 text-xs sm:text-sm text-cream placeholder:text-cream/45 focus:outline-none transition"
+            aria-expanded="false"
+            aria-controls="headerSearchResults"
+            class="w-full bg-forest-light/90 border border-forest-hover focus:border-gold/70 rounded-full pl-10 pr-4 py-2.5 text-sm text-cream placeholder:text-cream/45 focus:outline-none transition"
           />
           <svg
             class="w-4 h-4 text-cream/50 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -101,6 +104,34 @@ const {
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
           </svg>
+
+          <div
+            id="headerSearchResults"
+            class="hidden fixed sm:absolute left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-20 sm:top-[calc(100%+0.6rem)] w-auto sm:w-[44rem] max-w-[95vw] z-50 bg-forest border border-gold/50 rounded-2xl shadow-2xl overflow-hidden"
+          >
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-forest-light bg-forest-light/60 text-xs text-cream/75">
+              <span id="headerSearchStatus" class="font-medium">Výsledky</span>
+              <a
+                id="headerSearchCatalogLink"
+                href="/katalog/"
+                class="text-gold hover:underline font-semibold"
+              >
+                Otvoriť katalóg &rarr;
+              </a>
+            </div>
+            <div class="max-h-[28rem] overflow-y-auto overscroll-contain">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead class="sticky top-0 bg-forest-light text-[11px] uppercase tracking-wider text-cream/65 border-b border-forest-hover/80 z-10">
+                  <tr>
+                    <th class="py-2.5 pl-4 pr-3 font-semibold">Kus</th>
+                    <th class="py-2.5 px-3 font-semibold">Vzor</th>
+                    <th class="py-2.5 pl-3 pr-4 font-semibold text-right">Skláreň</th>
+                  </tr>
+                </thead>
+                <tbody id="headerSearchTbody" class="divide-y divide-forest-light/70"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- Navigácia + jazyky -->
@@ -144,7 +175,7 @@ const {
       (() => {
         const TRANSLATIONS = {
           sk: {
-            searchPlaceholder: 'Hľadať autora, vzor, skláreň...',
+            searchPlaceholder: 'Hľadať autora, vzor, skláreň, farbu...',
             navMyPhoto: 'Moja fotka',
             footerTagline: 'Informačný a porovnávací archív československého skla.',
             footerCatalog: 'Katalóg',
@@ -170,9 +201,16 @@ const {
             uvReactiveLabel: 'UV reaktívne sklo',
             backToCatalog: '← Späť na katalóg',
             detailBtn: 'Detail >',
+            searchResultsTitle: 'Výsledky',
+            searchLoading: 'Načítavam index...',
+            searchNoResults: 'Žiadne výsledky',
+            searchOpenCatalog: 'Otvoriť katalóg →',
+            searchColItem: 'Kus',
+            searchColCode: 'Vzor',
+            searchColGw: 'Skláreň',
           },
           en: {
-            searchPlaceholder: 'Search designer, pattern, glassworks...',
+            searchPlaceholder: 'Search designer, pattern, glassworks, color...',
             navMyPhoto: 'My photo',
             footerTagline: 'Reference and comparison archive of Czechoslovak glass.',
             footerCatalog: 'Catalog',
@@ -198,9 +236,16 @@ const {
             uvReactiveLabel: 'UV reactive glass',
             backToCatalog: '← Back to catalog',
             detailBtn: 'Detail >',
+            searchResultsTitle: 'Results',
+            searchLoading: 'Loading index...',
+            searchNoResults: 'No results',
+            searchOpenCatalog: 'Open catalog →',
+            searchColItem: 'Item',
+            searchColCode: 'Pattern',
+            searchColGw: 'Glassworks',
           },
           cs: {
-            searchPlaceholder: 'Hledat autora, vzor, sklárnu...',
+            searchPlaceholder: 'Hledat autora, vzor, sklárnu, barvu...',
             navMyPhoto: 'Moje fotka',
             footerTagline: 'Informační a srovnávací archiv československého skla.',
             footerCatalog: 'Katalog',
@@ -226,6 +271,13 @@ const {
             uvReactiveLabel: 'UV reaktivní sklo',
             backToCatalog: '← Zpět na katalog',
             detailBtn: 'Detail >',
+            searchResultsTitle: 'Výsledky',
+            searchLoading: 'Načítám index...',
+            searchNoResults: 'Žádné výsledky',
+            searchOpenCatalog: 'Otevřít katalog →',
+            searchColItem: 'Kus',
+            searchColCode: 'Vzor',
+            searchColGw: 'Sklárna',
           },
         };
 
@@ -243,7 +295,6 @@ const {
           hneda: { sk: 'Hnedá', en: 'Brown', cs: 'Hnědá' },
           seda: { sk: 'Šedá', en: 'Grey', cs: 'Šedá' },
           siva: { sk: 'Sivá', en: 'Grey', cs: 'Šedá' },
-
           akvamarin: { sk: 'Akvamarín', en: 'Aquamarine', cs: 'Akvamarín' },
           akvamarinova: { sk: 'Akvamarínová', en: 'Aquamarine', cs: 'Akvamarínová' },
           jantar: { sk: 'Jantár', en: 'Amber', cs: 'Jantar' },
@@ -309,6 +360,23 @@ const {
             .join('');
         };
 
+        const getAllColorVariants = (rawColor) => {
+          const base = String(rawColor || '').trim();
+          if (!base) return [];
+          const variants = [base];
+          for (const lang of ['sk', 'en', 'cs']) {
+            const tr = window.translateGlassColor(base, lang);
+            if (tr) variants.push(tr);
+          }
+          for (const part of base.split(/[\/+,–-]/)) {
+            const k = normalizeColorKey(part);
+            if (COLOR_DICT[k]) {
+              variants.push(COLOR_DICT[k].sk, COLOR_DICT[k].en, COLOR_DICT[k].cs);
+            }
+          }
+          return variants;
+        };
+
         const langBtns = document.querySelectorAll('.lang-btn');
 
         function applyLang(lang) {
@@ -320,7 +388,6 @@ const {
             localStorage.setItem('ga_lang', code);
           } catch (_) {}
 
-          // Zvýraznenie aktívneho tlačidla
           langBtns.forEach((b) => {
             const active = b.getAttribute('data-lang') === code;
             b.classList.toggle('bg-gold', active);
@@ -328,35 +395,40 @@ const {
             b.classList.toggle('text-cream/70', !active);
           });
 
-          // Všeobecné texty
           document.querySelectorAll('[data-i18n]').forEach((el) => {
             const key = el.getAttribute('data-i18n');
             if (key && dict[key] !== undefined) el.textContent = dict[key];
           });
 
-          // HTML (napr. nadpis s <br />)
           document.querySelectorAll('[data-i18n-html]').forEach((el) => {
             const key = el.getAttribute('data-i18n-html');
             if (key && dict[key] !== undefined) el.innerHTML = dict[key];
           });
 
-          // Placeholdery
           document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             const key = el.getAttribute('data-i18n-placeholder');
             if (key && dict[key] !== undefined) el.setAttribute('placeholder', dict[key]);
           });
 
-          // Odborné popisy z DB (s fallbackom na SK, ak EN/CS ešte nie je vyplnený)
           document.querySelectorAll('.item-note').forEach((el) => {
             const target = el.getAttribute(`data-note-${code}`) || '';
             const fallback = el.getAttribute('data-note-sk') || el.getAttribute('data-note-en') || el.getAttribute('data-note-cs') || '';
             el.textContent = target || fallback;
           });
 
+          const catalogLink = document.getElementById('headerSearchCatalogLink');
+          if (catalogLink) catalogLink.textContent = dict.searchOpenCatalog;
+
+          const headers = document.querySelectorAll('#headerSearchResults thead th');
+          if (headers.length >= 3) {
+            headers[0].textContent = dict.searchColItem;
+            headers[1].textContent = dict.searchColCode;
+            headers[2].textContent = dict.searchColGw;
+          }
+
           window.dispatchEvent(new CustomEvent('ga:langchange', { detail: { lang: code, dict } }));
         }
 
-        // Počiatočný jazyk z localStorage
         let initialLang = 'sk';
         try {
           const saved = localStorage.getItem('ga_lang');
@@ -370,22 +442,307 @@ const {
           });
         });
 
-        // Rýchle vyhľadávanie v kartách katalógu (ak sme na úvodnej stránke)
+        // Živé viacjazyčné vyhľadávanie so zväčšenou tabuľkou výsledkov
+        const searchWrap = document.getElementById('headerSearchWrap');
         const searchInput = document.getElementById('headerSearchInput');
-        if (searchInput) {
-          searchInput.addEventListener('input', () => {
-            const q = searchInput.value.trim().toLowerCase();
-            const cards = document.querySelectorAll('#katalog a');
-            if (!cards.length) return;
-            cards.forEach((card) => {
-              const text = (card.textContent || '').toLowerCase();
-              card.style.display = !q || text.includes(q) ? '' : 'none';
+        const resultsBox = document.getElementById('headerSearchResults');
+        const resultsTbody = document.getElementById('headerSearchTbody');
+        const resultsStatus = document.getElementById('headerSearchStatus');
+
+        let searchIndex = null;
+        let loadingPromise = null;
+        let activeIdx = -1;
+        let currentMatches = [];
+        let debounceTimer = 0;
+
+        const normText = (v) =>
+          String(v || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+        const escapeHtml = (v) =>
+          String(v || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        const highlightText = (text, terms) => {
+          const raw = String(text || '');
+          if (!raw || !terms.length) return escapeHtml(raw);
+          const escapedTerms = terms
+            .filter((t) => t.length >= 2)
+            .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+          if (!escapedTerms.length) return escapeHtml(raw);
+          const re = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
+          return escapeHtml(raw).replace(
+            re,
+            '<mark class="bg-gold/30 text-cream rounded px-0.5">$1</mark>'
+          );
+        };
+
+        const pickLangField = (it, base, lang) =>
+          String(it[`${base}_${lang}`] || it[base] || '').trim();
+
+        const buildDomFallbackIndex = () => {
+          const out = [];
+          const seen = new Set();
+          document.querySelectorAll('#katalog a[href*="/sklo/"], [data-card][href*="/sklo/"]').forEach((a) => {
+            const href = a.getAttribute('href') || '';
+            if (!href || seen.has(href)) return;
+            seen.add(href);
+            const img = a.querySelector('img');
+            const author = (a.getAttribute('data-author') || a.querySelector('h2')?.textContent || '').trim();
+            const code = (a.getAttribute('data-code') || '').trim();
+            const gw = (a.getAttribute('data-glassworks') || '').trim();
+            const color = (a.getAttribute('data-color') || '').trim();
+            const year = (a.getAttribute('data-year') || '').trim();
+            const thumb = img?.getAttribute('src') || '';
+            out.push({
+              href,
+              author,
+              author_en: author,
+              author_cs: author,
+              title: '',
+              title_en: '',
+              title_cs: '',
+              code,
+              glassworks: gw,
+              glassworks_en: gw,
+              glassworks_cs: gw,
+              color,
+              color_en: '',
+              color_cs: '',
+              year,
+              thumb,
+              search: normText([author, code, gw, year, ...getAllColorVariants(color)].join(' ')),
             });
           });
+          return out;
+        };
+
+        const loadSearchIndex = async () => {
+          if (Array.isArray(searchIndex)) return searchIndex;
+          if (loadingPromise) return loadingPromise;
+
+          loadingPromise = (async () => {
+            const endpoints = ['/search-index.json', '/api/search.json'];
+            for (const url of endpoints) {
+              try {
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) continue;
+                const data = await res.json();
+                const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+                if (list.length) {
+                  searchIndex = list.map((it) => {
+                    const id = it.id ?? it.slug ?? '';
+                    const href = it.href || (id ? `/sklo/${id}/` : '/katalog/');
+                    const author = String(it.author || it.designer || it.title || '').trim();
+                    const author_en = String(it.author_en || it.designer_en || '').trim();
+                    const author_cs = String(it.author_cs || it.designer_cs || '').trim();
+                    const title = String(it.title || it.name || '').trim();
+                    const title_en = String(it.title_en || it.name_en || '').trim();
+                    const title_cs = String(it.title_cs || it.name_cs || '').trim();
+                    const code = String(it.model_code || it.code || '').trim();
+                    const glassworks = String(it.glassworks || it.gw || '').trim();
+                    const glassworks_en = String(it.glassworks_en || '').trim();
+                    const glassworks_cs = String(it.glassworks_cs || '').trim();
+                    const color = String(it.color || it.color_group || '').trim();
+                    const color_en = String(it.color_en || '').trim();
+                    const color_cs = String(it.color_cs || '').trim();
+                    const year = String(it.year || '').trim();
+                    const thumb = String(it.thumbImage || it.thumb || it.image || '').trim();
+
+                    const search = normText([
+                      author, author_en, author_cs,
+                      title, title_en, title_cs,
+                      code,
+                      glassworks, glassworks_en, glassworks_cs,
+                      color_en, color_cs,
+                      year,
+                      ...getAllColorVariants(color),
+                    ].join(' '));
+
+                    return {
+                      href,
+                      author, author_en, author_cs,
+                      title, title_en, title_cs,
+                      code,
+                      glassworks, glassworks_en, glassworks_cs,
+                      color, color_en, color_cs,
+                      year,
+                      thumb,
+                      search,
+                    };
+                  });
+                  return searchIndex;
+                }
+              } catch (_) {}
+            }
+            searchIndex = buildDomFallbackIndex();
+            return searchIndex;
+          })();
+
+          return loadingPromise;
+        };
+
+        const closeResults = () => {
+          resultsBox?.classList.add('hidden');
+          searchInput?.setAttribute('aria-expanded', 'false');
+          activeIdx = -1;
+        };
+
+        const openResults = () => {
+          resultsBox?.classList.remove('hidden');
+          searchInput?.setAttribute('aria-expanded', 'true');
+        };
+
+        const highlightActiveRow = () => {
+          if (!resultsTbody) return;
+          const rows = Array.from(resultsTbody.querySelectorAll('tr[data-href]'));
+          rows.forEach((tr, i) => {
+            const isSel = i === activeIdx;
+            tr.classList.toggle('bg-forest-hover', isSel);
+            if (isSel) tr.scrollIntoView({ block: 'nearest' });
+          });
+        };
+
+        const renderSearchTable = async (rawQuery) => {
+          const codeLang = TRANSLATIONS[document.documentElement.lang] ? document.documentElement.lang : 'sk';
+          const dict = TRANSLATIONS[codeLang];
+          const q = normText(rawQuery);
+
+          if (!q) {
+            closeResults();
+            return;
+          }
+
+          if (resultsStatus) resultsStatus.textContent = dict.searchLoading;
+          openResults();
+
+          const index = await loadSearchIndex();
+          const terms = q.split(/\s+/).filter(Boolean);
+
+          const matches = index
+            .filter((entry) => terms.every((term) => entry.search.includes(term)))
+            .slice(0, 15);
+
+          currentMatches = matches;
+          activeIdx = matches.length ? 0 : -1;
+
+          if (resultsStatus) {
+            resultsStatus.textContent = matches.length
+              ? `${dict.searchResultsTitle} (${matches.length})`
+              : dict.searchNoResults;
+          }
+
+          if (!resultsTbody) return;
+
+          if (!matches.length) {
+            resultsTbody.innerHTML = `
+              <tr>
+                <td colspan="3" class="py-6 px-4 text-center text-cream/65 text-sm">${escapeHtml(dict.searchNoResults)}</td>
+              </tr>
+            `;
+            return;
+          }
+
+          resultsTbody.innerHTML = matches
+            .map((m, idx) => {
+              const authorLabel = pickLangField(m, 'author', codeLang) || '—';
+              const titleLabel = pickLangField(m, 'title', codeLang);
+              const gwLabel = pickLangField(m, 'glassworks', codeLang) || '—';
+              const rawColor = pickLangField(m, 'color', codeLang);
+              const colorLabel = rawColor ? window.translateGlassColor(rawColor, codeLang) : '';
+              const meta = [titleLabel, m.year, colorLabel].filter(Boolean).join(' • ');
+
+              return `
+                <tr
+                  data-href="${escapeHtml(m.href)}"
+                  data-row-idx="${idx}"
+                  class="hover:bg-forest-hover/80 cursor-pointer transition"
+                >
+                  <td class="py-2.5 pl-4 pr-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      ${
+                        m.thumb
+                          ? `<img src="${escapeHtml(m.thumb)}" alt="" class="w-12 h-12 rounded-lg object-contain bg-forest-light shrink-0 border border-forest-hover" loading="lazy" />`
+                          : `<div class="w-12 h-12 rounded-lg bg-forest-light shrink-0 border border-forest-hover"></div>`
+                      }
+                      <div class="min-w-0">
+                        <div class="font-semibold text-sm text-gold truncate max-w-[260px] sm:max-w-[300px]">${highlightText(authorLabel, terms)}</div>
+                        ${meta ? `<div class="text-xs text-cream/65 truncate max-w-[260px] sm:max-w-[300px]">${highlightText(meta, terms)}</div>` : ''}
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-3 text-sm text-cream/90 whitespace-nowrap font-medium">${highlightText(m.code || '—', terms)}</td>
+                  <td class="py-2.5 pl-3 pr-4 text-right text-xs sm:text-sm text-cream/75 truncate max-w-[170px]">${highlightText(gwLabel, terms)}</td>
+                </tr>
+              `;
+            })
+            .join('');
+
+          highlightActiveRow();
+        };
+
+        if (searchInput && resultsTbody) {
+          searchInput.addEventListener('input', () => {
+            window.clearTimeout(debounceTimer);
+            const val = searchInput.value;
+            debounceTimer = window.setTimeout(() => {
+              renderSearchTable(val);
+            }, 120);
+          });
+
+          searchInput.addEventListener('focus', () => {
+            if (searchInput.value.trim()) {
+              renderSearchTable(searchInput.value);
+            }
+          });
+
           searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && searchInput.value.trim()) {
-              const katalog = document.getElementById('katalog');
-              if (katalog) katalog.scrollIntoView({ behavior: 'smooth' });
+            if (e.key === 'Escape') {
+              closeResults();
+              return;
+            }
+            if (!currentMatches.length) {
+              if (e.key === 'Enter' && searchInput.value.trim()) {
+                window.location.href = `/katalog/?code=${encodeURIComponent(searchInput.value.trim())}`;
+              }
+              return;
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              activeIdx = (activeIdx + 1) % currentMatches.length;
+              highlightActiveRow();
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              activeIdx = (activeIdx - 1 + currentMatches.length) % currentMatches.length;
+              highlightActiveRow();
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              const chosen = currentMatches[activeIdx] || currentMatches[0];
+              if (chosen?.href) window.location.href = chosen.href;
+            }
+          });
+
+          resultsTbody.addEventListener('click', (e) => {
+            const tr = e.target instanceof Element ? e.target.closest('tr[data-href]') : null;
+            const href = tr?.getAttribute('data-href');
+            if (href) window.location.href = href;
+          });
+
+          document.addEventListener('click', (e) => {
+            if (!searchWrap?.contains(e.target)) {
+              closeResults();
+            }
+          });
+
+          window.addEventListener('ga:langchange', () => {
+            if (searchInput.value.trim() && !resultsBox?.classList.contains('hidden')) {
+              renderSearchTable(searchInput.value);
             }
           });
         }

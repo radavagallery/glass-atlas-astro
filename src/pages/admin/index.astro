@@ -9,7 +9,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
 <Layout title="Admin – Správa katalógu | Glass Atlas">
   <section class="max-w-6xl mx-auto fade-in space-y-10">
-    <div class="border-b border-forest-light pb-5 flex items-end justify-between gap-4">
+    <div class="border-b border-forest-light pb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p class="text-gold text-xs uppercase tracking-widest font-semibold mb-1">
           Glass Atlas • Správa katalógu
@@ -18,18 +18,29 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           Pridať, upraviť alebo zmazať model a farby
         </h1>
       </div>
-      <a
-        href="/katalog/"
-        class="text-xs font-semibold text-cream/70 hover:text-gold transition"
-      >
-        ← Späť do katalógu
-      </a>
+      <div class="flex items-center gap-4">
+        <a
+          id="publicCatalogueLink"
+          href="/katalogy/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-xs font-semibold text-gold hover:text-gold-hover transition"
+        >
+          Verejné katalógy ↗
+        </a>
+        <a
+          href="/katalog/"
+          class="text-xs font-semibold text-cream/70 hover:text-gold transition"
+        >
+          ← Späť do katalógu
+        </a>
+      </div>
     </div>
 
-    <form id="adminAddForm" class="bg-forest-light/85 border border-forest-hover rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-      <!-- Autorizačný token pre R2 upload -->
-      <div class="bg-forest/50 border border-forest-hover rounded-2xl p-4">
-        <label for="admin_upload_token" class="block text-xs font-semibold text-gold mb-1.5">
+    <!-- Zdieľaný token panel -->
+    <div class="bg-forest-light/70 border border-forest-hover rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex-1">
+        <label for="admin_upload_token" class="block text-xs font-semibold text-gold mb-1">
           Admin upload token (pre /api/upload-image)
         </label>
         <input
@@ -40,545 +51,911 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
         />
       </div>
+      <div class="text-[11px] text-cream/60 sm:max-w-xs">
+        R2 štruktúra: <code class="text-gold">catalogues/&lt;séria&gt;/&lt;slug&gt;/...</code> a <code class="text-gold">items/&lt;slug&gt;/variants/...</code>
+      </div>
+    </div>
 
-      <!-- Režim práce: nový model / nová farba k modelu / úprava farby -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-forest/45 border border-gold/35 rounded-2xl p-4">
-        <div>
-          <label for="save_mode" class="block text-xs font-semibold text-gold mb-1.5">
-            Režim ukladania
-          </label>
-          <select
-            id="save_mode"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
-          >
-            <option value="new_item">Nový model + 1. farba</option>
-            <option value="add_variant">Pridať novú farbu k modelu</option>
-            <option value="edit_variant">Upraviť vybranú farbu</option>
-          </select>
+    <!-- Dve hlavné bubliny na výber sekcie adminu -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <button
+        id="bubbleItemsBtn"
+        type="button"
+        aria-pressed="true"
+        class="group text-left rounded-3xl p-6 transition shadow-xl cursor-pointer border-2 bg-gold/15 border-gold text-cream"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold text-gold">
+              Sekcia 1 • Predmety
+            </span>
+            <h2 class="font-display text-2xl text-cream group-hover:text-gold transition">
+              Pridanie predmetov
+            </h2>
+            <p class="text-xs text-cream/70">
+              Pridať, upraviť alebo zmazať model a farby, UV fotky, série a zoznam modelov.
+            </p>
+          </div>
+          <span class="w-10 h-10 rounded-2xl bg-gold text-forest font-bold flex items-center justify-center shrink-0 text-lg">
+            1
+          </span>
         </div>
+      </button>
 
-        <div>
-          <label for="parent_item_select" class="block text-xs font-semibold text-gold mb-1.5">
-            Existujúci model (items)
-          </label>
-          <select
-            id="parent_item_select"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
-          >
-            <option value="">— Vyber model —</option>
-          </select>
+      <button
+        id="bubbleCataloguesBtn"
+        type="button"
+        aria-pressed="false"
+        class="group text-left rounded-3xl p-6 transition shadow-xl cursor-pointer border bg-forest-light/70 hover:bg-forest-light border-forest-hover hover:border-gold/70 text-cream"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold text-gold">
+              Sekcia 2 • Archív
+            </span>
+            <h2 class="font-display text-2xl text-cream group-hover:text-gold transition">
+              Pridať katalóg
+            </h2>
+            <p class="text-xs text-cream/70">
+              Pridať, upraviť alebo zmazať katalóg a strany, hromadne nahrať skeny a priradiť vázy.
+            </p>
+          </div>
+          <span class="w-10 h-10 rounded-2xl bg-forest border border-gold/50 text-gold font-bold flex items-center justify-center shrink-0 text-lg">
+            2
+          </span>
         </div>
+      </button>
+    </div>
 
-        <div>
-          <label for="variant_select" class="block text-xs font-semibold text-gold mb-1.5">
-            Variant / farba (item_variants)
-          </label>
-          <div class="flex items-center gap-2">
+    <!-- ========================================================= -->
+    <!-- SEKCIA 1: PRIDANIE PREDMETOV (model a farby)              -->
+    <!-- ========================================================= -->
+    <div id="sectionItemsAdmin" class="space-y-10">
+      <form id="adminAddForm" class="bg-forest-light/85 border border-forest-hover rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-forest/45 border border-gold/35 rounded-2xl p-4">
+          <div>
+            <label for="save_mode" class="block text-xs font-semibold text-gold mb-1.5">
+              Režim ukladania
+            </label>
             <select
-              id="variant_select"
+              id="save_mode"
               class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
             >
-              <option value="">— Nový variant —</option>
+              <option value="new_item">Nový model + 1. farba</option>
+              <option value="add_variant">Pridať novú farbu k modelu</option>
+              <option value="edit_variant">Upraviť vybranú farbu</option>
             </select>
-            <button
-              id="deleteVariantBtn"
-              type="button"
-              class="hidden bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-xs font-semibold px-3 py-2 rounded-xl transition cursor-pointer shrink-0"
-            >
-              Zmazať farbu
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Autor & Skláreň -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label for="designer_id" class="block text-xs font-semibold text-gold mb-1.5">
-            Dizajnér / Autor *
-          </label>
-          <select
-            id="designer_id"
-            required
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
-          >
-            <option value="">— Vyber autora —</option>
-            <option value="__new__" class="text-gold font-semibold">+ Pridať nového dizajnéra...</option>
-            {sortedDesigners.map((d) => (
-              <option value={d.id} data-name={d.name}>{d.name}</option>
-            ))}
-          </select>
-          <input
-            id="new_designer_name"
-            type="text"
-            placeholder="Meno nového dizajnéra (napr. Karel Zemek)"
-            class="hidden mt-2 w-full bg-forest border border-gold/60 focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="glasswork_id" class="block text-xs font-semibold text-gold mb-1.5">
-            Skláreň *
-          </label>
-          <select
-            id="glasswork_id"
-            required
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
-          >
-            <option value="">— Vyber skláreň —</option>
-            <option value="__new__" class="text-gold font-semibold">+ Pridať novú skláreň...</option>
-            {sortedGlassworks.map((g) => (
-              <option value={g.id} data-name={g.name}>{g.name}</option>
-            ))}
-          </select>
-          <input
-            id="new_glasswork_name"
-            type="text"
-            placeholder="Názov novej sklárne (napr. Mstišov)"
-            class="hidden mt-2 w-full bg-forest border border-gold/60 focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-      </div>
-
-      <!-- Kód vzoru, ID, Rok, Kategória, Skupina/Séria -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label for="model_code" class="block text-xs font-semibold text-gold mb-1.5">
-            Číslo / kód vzoru *
-          </label>
-          <input
-            id="model_code"
-            type="text"
-            required
-            placeholder="napr. 6819"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="item_id" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            ID / URL slug <span class="text-cream/45 font-normal">(pri rovnakej váze v inej výške doplň napr. -28)</span>
-          </label>
-          <input
-            id="item_id"
-            type="text"
-            required
-            placeholder="frantisek-vizner-6819"
-            class="w-full bg-forest/70 border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream/90 placeholder:text-cream/40 focus:outline-none disabled:opacity-60"
-          />
-        </div>
-
-        <div>
-          <label for="year_period" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Rok / obdobie
-          </label>
-          <input
-            id="year_period"
-            type="text"
-            placeholder="napr. 1968"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="category" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Tvar / kategória
-          </label>
-          <input
-            id="category"
-            type="text"
-            placeholder="napr. Váza, Misa, Popolník"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div class="sm:col-span-2">
-          <label for="series_key" class="block text-xs font-semibold text-gold mb-1.5">
-            Skupina / séria (prepojenie viacerých modelov v detaile)
-          </label>
-          <input
-            id="series_key"
-            type="text"
-            list="seriesSuggestions"
-            placeholder="napr. vizner-8611-whirlpool"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-          <datalist id="seriesSuggestions"></datalist>
-        </div>
-      </div>
-
-      <!-- Varianta: Farba, Výška, Rozmery -->
-      <div class="border-t border-forest-hover pt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div>
-          <label for="color" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Farba (variant)
-          </label>
-          <input
-            id="color"
-            type="text"
-            placeholder="napr. Akvamarín, Jantárová"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="height_cm" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Výška (cm)
-          </label>
-          <input
-            id="height_cm"
-            type="number"
-            step="0.1"
-            placeholder="napr. 28"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="dimensions" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Rozmery (text)
-          </label>
-          <input
-            id="dimensions"
-            type="text"
-            placeholder="napr. Výška 28 cm"
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-      </div>
-
-      <!-- Obrázky pre aktuálny variant (priamy upload do R2 + živý náhľad + URL) -->
-      <div class="space-y-4 border-t border-forest-hover pt-5">
-        <!-- Živý náhľad upravovaného variantu (Thumb + UV) -->
-        <div class="flex flex-wrap items-center gap-5 bg-forest/35 border border-forest-hover rounded-2xl p-3">
-          <div class="flex items-center gap-3">
-            <div class="w-16 h-16 rounded-xl bg-forest border border-forest-hover overflow-hidden flex items-center justify-center shrink-0">
-              <img
-                id="preview_main_img"
-                src=""
-                alt="Náhľad hlavnej fotky"
-                class="hidden w-full h-full object-cover"
-              />
-              <span id="preview_main_empty" class="text-[10px] text-cream/40 text-center px-1">Bez fotky</span>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-gold">Hlavná / thumb</p>
-              <p id="preview_main_label" class="text-[11px] text-cream/55">Zobrazí sa tu hneď po výbere</p>
-            </div>
           </div>
 
-          <div class="flex items-center gap-3">
-            <div class="w-16 h-16 rounded-xl bg-forest border border-uv/35 overflow-hidden flex items-center justify-center shrink-0">
-              <img
-                id="preview_uv_img"
-                src=""
-                alt="Náhľad UV fotky"
-                class="hidden w-full h-full object-cover"
-              />
-              <span id="preview_uv_empty" class="text-[10px] text-cream/40 text-center px-1">Bez UV</span>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-uv">UV náhľad</p>
-              <p id="preview_uv_label" class="text-[11px] text-cream/55">Ak má variant UV fotku</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-forest/40 border border-gold/30 rounded-2xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="main_photo_file" class="text-xs font-semibold text-gold">
-              Nahrať fotku variantu z disku (items/&lt;slug&gt;/variants/&lt;farba&gt;/main + thumbs)
+          <div>
+            <label for="parent_item_select" class="block text-xs font-semibold text-gold mb-1.5">
+              Existujúci model (items)
             </label>
-            <span id="uploadStatusText" class="text-xs text-cream/70"></span>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <input
-              id="main_photo_file"
-              type="file"
-              accept="image/*"
-              class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest hover:file:bg-gold-hover cursor-pointer"
-            />
-            <button
-              id="uploadPhotoBtn"
-              type="button"
-              class="bg-forest hover:bg-forest-hover text-gold border border-gold/60 font-semibold text-xs px-4 py-2 rounded-full transition cursor-pointer"
+            <select
+              id="parent_item_select"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
             >
-              Nahrať do R2
-            </button>
+              <option value="">— Vyber model —</option>
+            </select>
           </div>
-        </div>
 
-        <!-- Samostatný upload UV fotky pre aktuálny variant -->
-        <div class="bg-forest/40 border border-uv/35 rounded-2xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="uv_photo_file" class="text-xs font-semibold text-uv">
-              Nahrať UV fotku variantu z disku (items/&lt;slug&gt;/variants/&lt;farba&gt;/uv v .webp)
+          <div>
+            <label for="variant_select" class="block text-xs font-semibold text-gold mb-1.5">
+              Variant / farba (item_variants)
             </label>
-            <span id="uvUploadStatusText" class="text-xs text-cream/70"></span>
+            <div class="flex items-center gap-2">
+              <select
+                id="variant_select"
+                class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3 py-2 text-sm text-cream focus:outline-none"
+              >
+                <option value="">— Nový variant —</option>
+              </select>
+              <button
+                id="deleteVariantBtn"
+                type="button"
+                class="hidden bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-xs font-semibold px-3 py-2 rounded-xl transition cursor-pointer shrink-0"
+              >
+                Zmazať farbu
+              </button>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <input
-              id="uv_photo_file"
-              type="file"
-              accept="image/*"
-              class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-uv file:text-forest hover:opacity-90 cursor-pointer"
-            />
-            <button
-              id="uploadUvPhotoBtn"
-              type="button"
-              class="bg-forest hover:bg-forest-hover text-uv border border-uv/60 font-semibold text-xs px-4 py-2 rounded-full transition cursor-pointer"
-            >
-              Nahrať UV do R2
-            </button>
-            <button
-              id="clearUvPhotoBtn"
-              type="button"
-              class="bg-forest hover:bg-forest-hover text-cream/75 border border-forest-hover text-xs px-3 py-2 rounded-full transition cursor-pointer"
-            >
-              Zmazať UV
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label for="image_url" class="block text-xs font-semibold text-gold mb-1.5">
-            Hlavná fotka variantu (URL z Cloudflare R2) *
-          </label>
-          <input
-            id="image_url"
-            type="url"
-            required
-            placeholder="https://.../items/<slug>/variants/<farba>/main/..."
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="thumb_url" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Miniatúra / thumbnail variantu (URL)
-          </label>
-          <input
-            id="thumb_url"
-            type="url"
-            placeholder="https://.../items/<slug>/variants/<farba>/thumbs/..."
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label for="bottom_image_url" class="block text-xs font-semibold text-cream/80 mb-1.5">
-              Fotka dna (voliteľné URL)
+            <label for="designer_id" class="block text-xs font-semibold text-gold mb-1.5">
+              Dizajnér / Autor *
+            </label>
+            <select
+              id="designer_id"
+              required
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            >
+              <option value="">— Vyber autora —</option>
+              <option value="__new__" class="text-gold font-semibold">+ Pridať nového dizajnéra...</option>
+              {sortedDesigners.map((d) => (
+                <option value={d.id} data-name={d.name}>{d.name}</option>
+              ))}
+            </select>
+            <input
+              id="new_designer_name"
+              type="text"
+              placeholder="Meno nového dizajnéra (napr. Karel Zemek)"
+              class="hidden mt-2 w-full bg-forest border border-gold/60 focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="glasswork_id" class="block text-xs font-semibold text-gold mb-1.5">
+              Skláreň *
+            </label>
+            <select
+              id="glasswork_id"
+              required
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            >
+              <option value="">— Vyber skláreň —</option>
+              <option value="__new__" class="text-gold font-semibold">+ Pridať novú skláreň...</option>
+              {sortedGlassworks.map((g) => (
+                <option value={g.id} data-name={g.name}>{g.name}</option>
+              ))}
+            </select>
+            <input
+              id="new_glasswork_name"
+              type="text"
+              placeholder="Názov novej sklárne (napr. Mstišov)"
+              class="hidden mt-2 w-full bg-forest border border-gold/60 focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="model_code" class="block text-xs font-semibold text-gold mb-1.5">
+              Číslo / kód vzoru *
             </label>
             <input
-              id="bottom_image_url"
-              type="url"
-              placeholder="https://.../dno.webp"
+              id="model_code"
+              type="text"
+              required
+              placeholder="napr. 6819"
               class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
             />
           </div>
 
           <div>
-            <label for="uv_image_url" class="block text-xs font-semibold text-uv mb-1.5">
-              UV fotka variantu (voliteľné URL)
+            <label for="item_id" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              ID / URL slug <span class="text-cream/45 font-normal">(pri rovnakej váze v inej výške doplň napr. -28)</span>
             </label>
             <input
-              id="uv_image_url"
-              type="url"
-              placeholder="https://.../items/<slug>/variants/<farba>/uv/..."
-              class="w-full bg-forest border border-forest-hover focus:border-uv rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+              id="item_id"
+              type="text"
+              required
+              placeholder="frantisek-vizner-6819"
+              class="w-full bg-forest/70 border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream/90 placeholder:text-cream/40 focus:outline-none disabled:opacity-60"
+            />
+          </div>
+
+          <div>
+            <label for="year_period" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Rok / obdobie
+            </label>
+            <input
+              id="year_period"
+              type="text"
+              placeholder="napr. 1968"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="category" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Tvar / kategória
+            </label>
+            <input
+              id="category"
+              type="text"
+              placeholder="napr. Váza, Misa, Popolník"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="series_key" class="block text-xs font-semibold text-gold mb-1.5">
+              Skupina / séria (prepojenie viacerých modelov v detaile)
+            </label>
+            <input
+              id="series_key"
+              type="text"
+              list="seriesSuggestions"
+              placeholder="napr. vizner-8611-whirlpool"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+            <datalist id="seriesSuggestions"></datalist>
+          </div>
+        </div>
+
+        <div class="border-t border-forest-hover pt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="color" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Farba (variant)
+            </label>
+            <input
+              id="color"
+              type="text"
+              placeholder="napr. Akvamarín, Jantárová"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="height_cm" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Výška (cm)
+            </label>
+            <input
+              id="height_cm"
+              type="number"
+              step="0.1"
+              placeholder="napr. 28"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="dimensions" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Rozmery (text)
+            </label>
+            <input
+              id="dimensions"
+              type="text"
+              placeholder="napr. Výška 28 cm"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
             />
           </div>
         </div>
 
-        <!-- UV checkbox -->
-        <div class="flex flex-wrap items-center gap-4 pt-1">
-          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+        <div class="space-y-4 border-t border-forest-hover pt-5">
+          <div class="flex flex-wrap items-center gap-5 bg-forest/35 border border-forest-hover rounded-2xl p-3">
+            <div class="flex items-center gap-3">
+              <div class="w-16 h-16 rounded-xl bg-forest border border-forest-hover overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  id="preview_main_img"
+                  src=""
+                  alt="Náhľad hlavnej fotky"
+                  class="hidden w-full h-full object-cover"
+                />
+                <span id="preview_main_empty" class="text-[10px] text-cream/40 text-center px-1">Bez fotky</span>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-gold">Hlavná / thumb</p>
+                <p id="preview_main_label" class="text-[11px] text-cream/55">Zobrazí sa tu hneď po výbere</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="w-16 h-16 rounded-xl bg-forest border border-uv/35 overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  id="preview_uv_img"
+                  src=""
+                  alt="Náhľad UV fotky"
+                  class="hidden w-full h-full object-cover"
+                />
+                <span id="preview_uv_empty" class="text-[10px] text-cream/40 text-center px-1">Bez UV</span>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-uv">UV náhľad</p>
+                <p id="preview_uv_label" class="text-[11px] text-cream/55">Ak má variant UV fotku</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-forest/40 border border-gold/30 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="main_photo_file" class="text-xs font-semibold text-gold">
+                Nahrať fotku variantu z disku (items/&lt;slug&gt;/variants/&lt;farba&gt;/main + thumbs)
+              </label>
+              <span id="uploadStatusText" class="text-xs text-cream/70"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <input
+                id="main_photo_file"
+                type="file"
+                accept="image/*"
+                class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest hover:file:bg-gold-hover cursor-pointer"
+              />
+              <button
+                id="uploadPhotoBtn"
+                type="button"
+                class="bg-forest hover:bg-forest-hover text-gold border border-gold/60 font-semibold text-xs px-4 py-2 rounded-full transition cursor-pointer"
+              >
+                Nahrať do R2
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-forest/40 border border-uv/35 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="uv_photo_file" class="text-xs font-semibold text-uv">
+                Nahrať UV fotku variantu z disku (items/&lt;slug&gt;/variants/&lt;farba&gt;/uv v .webp)
+              </label>
+              <span id="uvUploadStatusText" class="text-xs text-cream/70"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <input
+                id="uv_photo_file"
+                type="file"
+                accept="image/*"
+                class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-uv file:text-forest hover:opacity-90 cursor-pointer"
+              />
+              <button
+                id="uploadUvPhotoBtn"
+                type="button"
+                class="bg-forest hover:bg-forest-hover text-uv border border-uv/60 font-semibold text-xs px-4 py-2 rounded-full transition cursor-pointer"
+              >
+                Nahrať UV do R2
+              </button>
+              <button
+                id="clearUvPhotoBtn"
+                type="button"
+                class="bg-forest hover:bg-forest-hover text-cream/75 border border-forest-hover text-xs px-3 py-2 rounded-full transition cursor-pointer"
+              >
+                Zmazať UV
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="image_url" class="block text-xs font-semibold text-gold mb-1.5">
+              Hlavná fotka variantu (URL z Cloudflare R2) *
+            </label>
             <input
-              id="uv_reactive"
-              type="checkbox"
-              class="w-4 h-4 rounded accent-uv cursor-pointer"
+              id="image_url"
+              type="url"
+              required
+              placeholder="https://.../items/<slug>/variants/<farba>/main/..."
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
             />
-            <span class="text-sm font-medium text-uv">UV reaktívne sklo</span>
-          </label>
+          </div>
+
+          <div>
+            <label for="thumb_url" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Miniatúra / thumbnail variantu (URL)
+            </label>
+            <input
+              id="thumb_url"
+              type="url"
+              placeholder="https://.../items/<slug>/variants/<farba>/thumbs/..."
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="bottom_image_url" class="block text-xs font-semibold text-cream/80 mb-1.5">
+                Fotka dna (voliteľné URL)
+              </label>
+              <input
+                id="bottom_image_url"
+                type="url"
+                placeholder="https://.../dno.webp"
+                class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label for="uv_image_url" class="block text-xs font-semibold text-uv mb-1.5">
+                UV fotka variantu (voliteľné URL)
+              </label>
+              <input
+                id="uv_image_url"
+                type="url"
+                placeholder="https://.../items/<slug>/variants/<farba>/uv/..."
+                class="w-full bg-forest border border-forest-hover focus:border-uv rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                id="uv_reactive"
+                type="checkbox"
+                class="w-4 h-4 rounded accent-uv cursor-pointer"
+              />
+              <span class="text-sm font-medium text-uv">UV reaktívne sklo</span>
+            </label>
+            <input
+              id="uv_note"
+              type="text"
+              placeholder="Poznámka k UV (napr. urán / mangán pod 395 nm)"
+              class="flex-1 min-w-[220px] bg-forest border border-forest-hover focus:border-uv rounded-xl px-3.5 py-2 text-xs text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="border-t border-forest-hover pt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label for="note_sk" class="block text-xs font-semibold text-gold mb-1.5">
+              Poznámka / popis (SK)
+            </label>
+            <textarea
+              id="note_sk"
+              rows="3"
+              placeholder="Odborný popis po slovensky..."
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="note_en" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Note / description (EN)
+            </label>
+            <textarea
+              id="note_en"
+              rows="3"
+              placeholder="Technical description in English..."
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="note_cs" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Poznámka / popis (CS)
+            </label>
+            <textarea
+              id="note_cs"
+              rows="3"
+              placeholder="Odborný popis česky..."
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <div id="adminStatus" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <button
+            id="cancelEditBtn"
+            type="button"
+            class="hidden bg-forest border border-forest-hover hover:border-cream/40 text-cream/80 font-semibold text-sm px-6 py-3 rounded-full transition cursor-pointer"
+          >
+            Zrušiť režim / Reset
+          </button>
+          <button
+            id="submitBtn"
+            type="submit"
+            class="bg-gold hover:bg-gold-hover text-forest font-bold text-base px-8 py-3.5 rounded-full transition shadow-xl hover:scale-[1.02] cursor-pointer"
+          >
+            Uložiť do databázy
+          </button>
+        </div>
+      </form>
+
+      <div class="bg-forest-light/85 border border-gold/35 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-forest-hover pb-3">
+          <div>
+            <h2 class="font-display text-xl text-cream tracking-wide">
+              Posledné úpravy <span id="changelogCount" class="text-gold text-sm font-sans font-semibold">(0)</span>
+            </h2>
+            <p class="text-xs text-cream/55">
+              Uložené lokálne v prehliadači – zmaž si ich po redeployi webu.
+            </p>
+          </div>
+          <button
+            id="clearChangelogBtn"
+            type="button"
+            class="bg-forest hover:bg-forest-hover text-cream/80 border border-forest-hover text-xs font-semibold px-3.5 py-1.5 rounded-full transition cursor-pointer"
+          >
+            Vymazať záznam
+          </button>
+        </div>
+        <ul id="adminChangelogList" class="space-y-1.5 text-xs text-cream/80 max-h-56 overflow-y-auto pr-1">
+          <li class="text-cream/45">Zatiaľ žiadne zaznamenané úpravy.</li>
+        </ul>
+      </div>
+
+      <div class="bg-forest-light/85 border border-forest-hover rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-forest-hover pb-4">
+          <h2 class="font-display text-2xl text-cream tracking-wide whitespace-nowrap">
+            Existujúce modely <span id="totalCountLabel" class="text-gold text-lg font-sans font-semibold"></span>
+          </h2>
           <input
-            id="uv_note"
-            type="text"
-            placeholder="Poznámka k UV (napr. urán / mangán pod 395 nm)"
-            class="flex-1 min-w-[220px] bg-forest border border-forest-hover focus:border-uv rounded-xl px-3.5 py-2 text-xs text-cream placeholder:text-cream/40 focus:outline-none"
+            id="adminFilterInput"
+            type="search"
+            placeholder="Hľadať v databáze (meno, vzor, ID, séria)..."
+            class="bg-forest border border-forest-hover focus:border-gold rounded-full px-4 py-2 text-xs sm:text-sm text-cream placeholder:text-cream/40 focus:outline-none w-full sm:w-80"
           />
         </div>
-      </div>
 
-      <!-- Poznámky / odborné popisy SK / EN / CS -->
-      <div class="border-t border-forest-hover pt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label for="note_sk" class="block text-xs font-semibold text-gold mb-1.5">
-            Poznámka / popis (SK)
-          </label>
-          <textarea
-            id="note_sk"
-            rows="3"
-            placeholder="Odborný popis po slovensky..."
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          ></textarea>
+        <div class="bg-forest/45 border border-gold/35 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-semibold text-gold uppercase tracking-wider">
+              Hromadná úprava skupiny (série)
+            </p>
+            <span id="groupSelectionInfo" class="text-xs text-cream/70">Vybrané: 0 modelov</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="bulk_series_input"
+              type="text"
+              list="seriesSuggestions"
+              placeholder="Názov skupiny (napr. vizner-8611-whirlpool)"
+              class="flex-1 bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
+            />
+            <button
+              id="applyBulkSeriesBtn"
+              type="button"
+              class="bg-gold hover:bg-gold-hover text-forest font-semibold text-xs sm:text-sm px-5 py-2 rounded-xl transition cursor-pointer shrink-0"
+            >
+              Priradiť vybraným
+            </button>
+            <button
+              id="clearBulkSeriesBtn"
+              type="button"
+              class="bg-forest hover:bg-forest-hover text-cream/85 border border-forest-hover text-xs sm:text-sm px-4 py-2 rounded-xl transition cursor-pointer shrink-0"
+            >
+              Odobrať zo skupiny
+            </button>
+          </div>
         </div>
 
-        <div>
-          <label for="note_en" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Note / description (EN)
-          </label>
-          <textarea
-            id="note_en"
-            rows="3"
-            placeholder="Technical description in English..."
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          ></textarea>
-        </div>
+        <div id="deleteStatus" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
 
-        <div>
-          <label for="note_cs" class="block text-xs font-semibold text-cream/80 mb-1.5">
-            Poznámka / popis (CS)
-          </label>
-          <textarea
-            id="note_cs"
-            rows="3"
-            placeholder="Odborný popis česky..."
-            class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          ></textarea>
-        </div>
-      </div>
-
-      <!-- Status správa -->
-      <div id="adminStatus" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
-
-      <!-- Odoslať / Zrušiť úpravu -->
-      <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
-        <button
-          id="cancelEditBtn"
-          type="button"
-          class="hidden bg-forest border border-forest-hover hover:border-cream/40 text-cream/80 font-semibold text-sm px-6 py-3 rounded-full transition cursor-pointer"
+        <div
+          id="adminItemsList"
+          style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;"
         >
-          Zrušiť režim / Reset
-        </button>
-        <button
-          id="submitBtn"
-          type="submit"
-          class="bg-gold hover:bg-gold-hover text-forest font-bold text-base px-8 py-3.5 rounded-full transition shadow-xl hover:scale-[1.02] cursor-pointer"
-        >
-          Uložiť do databázy
-        </button>
-      </div>
-    </form>
-
-    <!-- História nepublikovaných úprav (localStorage) -->
-    <div class="bg-forest-light/85 border border-gold/35 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-forest-hover pb-3">
-        <div>
-          <h2 class="font-display text-xl text-cream tracking-wide">
-            Posledné úpravy <span id="changelogCount" class="text-gold text-sm font-sans font-semibold">(0)</span>
-          </h2>
-          <p class="text-xs text-cream/55">
-            Uložené lokálne v prehliadači – zmaž si ich po redeployi webu.
-          </p>
+          <p class="text-sm text-cream/60 py-6" style="grid-column: 1 / -1;">Načítavam modely...</p>
         </div>
-        <button
-          id="clearChangelogBtn"
-          type="button"
-          class="bg-forest hover:bg-forest-hover text-cream/80 border border-forest-hover text-xs font-semibold px-3.5 py-1.5 rounded-full transition cursor-pointer"
-        >
-          Vymazať záznam
-        </button>
+
+        <div class="flex items-center justify-between pt-3 border-t border-forest-hover">
+          <button
+            id="prevPageBtn"
+            type="button"
+            disabled
+            class="bg-forest border border-forest-hover hover:border-gold/60 disabled:opacity-40 text-cream text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer disabled:cursor-not-allowed"
+          >
+            ← Predošlá
+          </button>
+
+          <span id="pageInfo" class="text-xs sm:text-sm text-cream/70">
+            Strana 1
+          </span>
+
+          <button
+            id="nextPageBtn"
+            type="button"
+            disabled
+            class="bg-forest border border-forest-hover hover:border-gold/60 disabled:opacity-40 text-cream text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer disabled:cursor-not-allowed"
+          >
+            Ďalšia →
+          </button>
+        </div>
       </div>
-      <ul id="adminChangelogList" class="space-y-1.5 text-xs text-cream/80 max-h-56 overflow-y-auto pr-1">
-        <li class="text-cream/45">Zatiaľ žiadne zaznamenané úpravy.</li>
-      </ul>
     </div>
 
-    <!-- STRÁNKOVANÝ ZOZNAM MODELOV + HROMADNÁ ÚPRAVA SKUPÍN -->
-    <div class="bg-forest-light/85 border border-forest-hover rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-forest-hover pb-4">
-        <h2 class="font-display text-2xl text-cream tracking-wide whitespace-nowrap">
-          Existujúce modely <span id="totalCountLabel" class="text-gold text-lg font-sans font-semibold"></span>
-        </h2>
-        <input
-          id="adminFilterInput"
-          type="search"
-          placeholder="Hľadať v databáze (meno, vzor, ID, séria)..."
-          class="bg-forest border border-forest-hover focus:border-gold rounded-full px-4 py-2 text-xs sm:text-sm text-cream placeholder:text-cream/40 focus:outline-none w-full sm:w-80"
-        />
-      </div>
+    <!-- ========================================================= -->
+    <!-- SEKCIA 2: PRIDAŤ, UPRAVIŤ ALEBO ZMAZAŤ KATALÓG A STRANY     -->
+    <!-- ========================================================= -->
+    <div id="sectionCataloguesAdmin" class="hidden space-y-8">
+      <div id="catStatus" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
 
-      <!-- Hromadná úprava skupiny (série) -->
-      <div class="bg-forest/45 border border-gold/35 rounded-2xl p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs font-semibold text-gold uppercase tracking-wider">
-            Hromadná úprava skupiny (série)
-          </p>
-          <span id="groupSelectionInfo" class="text-xs text-cream/70">Vybrané: 0 modelov</span>
+      <!-- Katalóg -->
+      <form id="catalogueForm" class="bg-forest-light/85 border border-forest-hover rounded-3xl p-6 shadow-2xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-forest-hover pb-3">
+          <h2 class="font-display text-2xl text-cream">Katalóg (catalogues)</h2>
+          <div class="flex items-center gap-3">
+            <a
+              id="openCurrentCatalogueBtn"
+              href="/katalogy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-xs font-semibold text-gold hover:underline"
+            >
+              Otvoriť v archíve ↗
+            </a>
+            <button
+              id="resetCatalogueFormBtn"
+              type="button"
+              class="text-xs text-cream/70 hover:text-gold transition cursor-pointer"
+            >
+              + Nový katalóg
+            </button>
+            <button
+              id="deleteCatalogueBtn"
+              type="button"
+              class="bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-xs font-semibold px-3 py-1 rounded-full transition cursor-pointer"
+            >
+              Zmazať katalóg
+            </button>
+          </div>
         </div>
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <input
-            id="bulk_series_input"
-            type="text"
-            list="seriesSuggestions"
-            placeholder="Názov skupiny (napr. vizner-8611-whirlpool)"
-            class="flex-1 bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream placeholder:text-cream/40 focus:outline-none"
-          />
-          <button
-            id="applyBulkSeriesBtn"
-            type="button"
-            class="bg-gold hover:bg-gold-hover text-forest font-semibold text-xs sm:text-sm px-5 py-2 rounded-xl transition cursor-pointer shrink-0"
+
+        <input id="cat_edit_id" type="hidden" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div>
+            <label for="cat_title" class="block text-xs font-semibold text-gold mb-1.5">Názov katalógu *</label>
+            <input
+              id="cat_title"
+              type="text"
+              required
+              placeholder="napr. Škrdlovice"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="cat_series" class="block text-xs font-semibold text-gold mb-1.5">Skupina / séria</label>
+            <input
+              id="cat_series"
+              type="text"
+              placeholder="napr. Škrdlovice"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="cat_slug" class="block text-xs font-semibold text-cream/80 mb-1.5">URL slug</label>
+            <input
+              id="cat_slug"
+              type="text"
+              placeholder="skrdlovice-1976"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="cat_year" class="block text-xs font-semibold text-cream/80 mb-1.5">Rok / obdobie</label>
+            <input
+              id="cat_year"
+              type="text"
+              placeholder="1976"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-7">
+            <label for="cat_cover_url" class="block text-xs font-semibold text-cream/80 mb-1.5">Obálka (URL)</label>
+            <input
+              id="cat_cover_url"
+              type="url"
+              placeholder="https://..."
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+            />
+          </div>
+          <div class="lg:col-span-5 flex flex-wrap items-center gap-2">
+            <input
+              id="cat_cover_file"
+              type="file"
+              accept="image/*"
+              class="text-xs text-cream file:mr-2 file:py-2 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest cursor-pointer max-w-[210px]"
+            />
+            <button
+              id="uploadCatCoverBtn"
+              type="button"
+              class="bg-forest hover:bg-forest-hover text-gold border border-gold/60 font-semibold text-xs px-3.5 py-2 rounded-full transition cursor-pointer"
+            >
+              Nahrať obálku
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
+          <select
+            id="catalogue_select"
+            class="bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream min-w-[260px]"
           >
-            Priradiť vybraným
-          </button>
+            <option value="">— Vyber existujúci katalóg —</option>
+          </select>
+
           <button
-            id="clearBulkSeriesBtn"
-            type="button"
-            class="bg-forest hover:bg-forest-hover text-cream/85 border border-forest-hover text-xs sm:text-sm px-4 py-2 rounded-xl transition cursor-pointer shrink-0"
+            type="submit"
+            class="bg-gold hover:bg-gold-hover text-forest font-bold text-sm px-6 py-2.5 rounded-full transition cursor-pointer"
           >
-            Odobrať zo skupiny
+            Uložiť katalóg
           </button>
         </div>
+      </form>
+
+      <!-- Stály prehľad strán s náhľadovými fotkami + formulár na ďalšiu stranu pod ním -->
+      <div class="bg-forest-light/85 border border-forest-hover rounded-3xl p-6 shadow-2xl space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-forest-hover pb-3">
+          <div>
+            <h2 class="font-display text-2xl text-cream">Strany katalógu (catalogue_pages)</h2>
+            <p class="text-xs text-cream/60">
+              Strany zostávajú zobrazené – klikni na „Upraviť“ pre úpravu alebo pridaj ďalšiu / viacero strán naraz nižšie.
+            </p>
+          </div>
+          <span id="catPageUploadStatus" class="text-xs text-cream/70"></span>
+        </div>
+
+        <select id="catalogue_page_select" class="hidden"></select>
+
+        <div id="cataloguePagesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <p class="text-xs text-cream/50 col-span-full">Vyber katalóg.</p>
+        </div>
+
+        <form id="cataloguePageForm" class="border-t border-forest-hover pt-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="pageFormHeading" class="font-display text-xl text-gold">
+              Pridať ďalšiu stranu
+            </h3>
+            <button
+              id="resetPageFormBtn"
+              type="button"
+              class="text-xs text-cream/70 hover:text-gold transition cursor-pointer"
+            >
+              Vyčistiť (nová strana)
+            </button>
+          </div>
+
+          <input id="page_edit_id" type="hidden" />
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div
+              id="pageDropZone"
+              tabindex="0"
+              class="lg:col-span-4 bg-forest/50 border border-dashed border-forest-hover hover:border-gold rounded-2xl p-3 space-y-2 transition focus:outline-none focus:border-gold"
+            >
+              <div class="aspect-[3/4] w-full rounded-xl bg-forest border border-forest-hover overflow-hidden flex items-center justify-center">
+                <img
+                  id="preview_page_img"
+                  src=""
+                  alt="Náhľad strany katalógu"
+                  class="hidden w-full h-full object-cover"
+                />
+                <span id="preview_page_empty" class="text-xs text-cream/45 px-3 text-center">
+                  Presuň sken sem, prilep Ctrl+V alebo vyber súbor
+                </span>
+              </div>
+              <p id="preview_page_label" class="text-[11px] text-cream/60 truncate">
+                Bez náhľadu
+              </p>
+            </div>
+
+            <div class="lg:col-span-8 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                <div>
+                  <label for="page_number" class="block text-xs font-semibold text-gold mb-1.5">Číslo strany *</label>
+                  <input
+                    id="page_number"
+                    type="number"
+                    required
+                    min="1"
+                    placeholder="1"
+                    class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label for="page_expected_items" class="block text-xs font-semibold text-gold mb-1.5">Počet váz na skene</label>
+                  <input
+                    id="page_expected_items"
+                    type="number"
+                    min="0"
+                    placeholder="napr. 5"
+                    class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="page_image_url" class="block text-xs font-semibold text-cream/80 mb-1.5">URL skenu strany *</label>
+                  <input
+                    id="page_image_url"
+                    type="url"
+                    required
+                    placeholder="https://.../catalogues/<séria>/<slug>/pages/strana-1-..."
+                    class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2.5 text-sm text-cream focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] text-cream/60 mr-1">Rýchly počet váz:</span>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <button
+                    type="button"
+                    data-expected-preset={n}
+                    class="expected-preset-btn bg-forest hover:bg-forest-hover text-cream border border-forest-hover hover:border-gold/70 text-xs font-semibold px-3 py-1 rounded-full transition cursor-pointer"
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3 bg-forest/40 border border-gold/30 rounded-2xl p-4">
+                <input
+                  id="page_scan_file"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  class="text-xs text-cream file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-forest cursor-pointer"
+                />
+                <button
+                  id="uploadPageScanBtn"
+                  type="button"
+                  class="bg-forest hover:bg-forest-hover text-gold border border-gold/60 font-semibold text-xs px-4 py-2 rounded-full transition cursor-pointer"
+                >
+                  Nahrať sken (1 alebo viac)
+                </button>
+                <button
+                  id="pageSubmitBtn"
+                  type="submit"
+                  class="ml-auto bg-gold hover:bg-gold-hover text-forest font-bold text-sm px-6 py-2.5 rounded-full transition cursor-pointer"
+                >
+                  Pridať stranu
+                </button>
+              </div>
+            </div>
+          </div>
+        </form>
       </div>
 
-      <div id="deleteStatus" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
+      <!-- Priradenie vázy na stranu + stav kompletácie strany -->
+      <div class="bg-forest-light/85 border border-forest-hover rounded-3xl p-6 shadow-2xl space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-forest-hover pb-3">
+          <h2 class="font-display text-2xl text-cream">
+            Priradenie váz na stranu (catalogue_page_items)
+          </h2>
+          <span id="missingPageItemsSummary" class="text-xs font-semibold text-gold"></span>
+        </div>
 
-      <div
-        id="adminItemsList"
-        style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;"
-      >
-        <p class="text-sm text-cream/60 py-6" style="grid-column: 1 / -1;">Načítavam modely...</p>
-      </div>
+        <div id="pageCompletionBanner" class="hidden rounded-2xl px-4 py-3 text-xs border"></div>
 
-      <!-- Stránkovanie -->
-      <div class="flex items-center justify-between pt-3 border-t border-forest-hover">
-        <button
-          id="prevPageBtn"
-          type="button"
-          disabled
-          class="bg-forest border border-forest-hover hover:border-gold/60 disabled:opacity-40 text-cream text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer disabled:cursor-not-allowed"
-        >
-          ← Predošlá
-        </button>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div class="sm:col-span-2">
+            <label for="cat_item_search" class="block text-xs font-semibold text-gold mb-1.5">
+              Vyhľadať vázu (kód / názov / ID)
+            </label>
+            <input
+              id="cat_item_search"
+              type="search"
+              placeholder="napr. 6819 alebo vizner"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="cat_item_sort" class="block text-xs font-semibold text-cream/80 mb-1.5">
+              Poradie na strane
+            </label>
+            <input
+              id="cat_item_sort"
+              type="number"
+              value="1"
+              min="0"
+              class="w-full bg-forest border border-forest-hover focus:border-gold rounded-xl px-3.5 py-2 text-sm text-cream focus:outline-none"
+            />
+          </div>
+          <div class="flex items-end">
+            <button
+              id="searchCatItemsBtn"
+              type="button"
+              class="w-full bg-forest hover:bg-forest-hover text-gold border border-gold/60 font-semibold text-sm px-4 py-2 rounded-xl transition cursor-pointer"
+            >
+              Hľadať vázy
+            </button>
+          </div>
+        </div>
 
-        <span id="pageInfo" class="text-xs sm:text-sm text-cream/70">
-          Strana 1
-        </span>
+        <div id="catItemSearchResults" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
 
-        <button
-          id="nextPageBtn"
-          type="button"
-          disabled
-          class="bg-forest border border-forest-hover hover:border-gold/60 disabled:opacity-40 text-cream text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition cursor-pointer disabled:cursor-not-allowed"
-        >
-          Ďalšia →
-        </button>
+        <div class="border-t border-forest-hover pt-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="assignedPageHeading" class="font-display text-lg text-gold">
+              Priradené vázy na vybranej strane
+            </h3>
+            <label class="inline-flex items-center gap-2 text-xs text-cream/75 cursor-pointer select-none">
+              <input id="onlyMissingPhotoFilter" type="checkbox" class="accent-gold cursor-pointer" />
+              Len vázy bez fotky
+            </label>
+          </div>
+          <div id="assignedPageItemsList" class="space-y-2 text-sm text-cream/75">
+            <p class="text-cream/50">Vyber katalóg a stranu.</p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- Modulový skript pre R2 upload (hlavná fotka + UV fotka + okamžitý lokálny náhľad) -->
+  <!-- Modulový skript pre R2 upload -->
   <script>
     import { uploadItemPhotos, uploadUvPhotoToR2 } from '../../lib/admin-upload';
 
@@ -606,6 +983,40 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     const previewMainLabel = document.getElementById('preview_main_label');
     const previewUvImg = document.getElementById('preview_uv_img') as HTMLImageElement | null;
     const previewUvEmpty = document.getElementById('preview_uv_empty');
+
+    const previewPageImg = document.getElementById('preview_page_img') as HTMLImageElement | null;
+    const previewPageEmpty = document.getElementById('preview_page_empty');
+    const previewPageLabel = document.getElementById('preview_page_label');
+    const pageDropZone = document.getElementById('pageDropZone');
+
+    const catCoverFileInput = document.getElementById('cat_cover_file') as HTMLInputElement | null;
+    const uploadCatCoverBtn = document.getElementById('uploadCatCoverBtn') as HTMLButtonElement | null;
+    const catCoverUrlInput = document.getElementById('cat_cover_url') as HTMLInputElement | null;
+    const catSeriesInput = document.getElementById('cat_series') as HTMLInputElement | null;
+    const catTitleInput = document.getElementById('cat_title') as HTMLInputElement | null;
+    const catYearInput = document.getElementById('cat_year') as HTMLInputElement | null;
+
+    const pageScanFileInput = document.getElementById('page_scan_file') as HTMLInputElement | null;
+    const uploadPageScanBtn = document.getElementById('uploadPageScanBtn') as HTMLButtonElement | null;
+    const pageImageUrlInput = document.getElementById('page_image_url') as HTMLInputElement | null;
+    const catPageUploadStatus = document.getElementById('catPageUploadStatus');
+    const catSlugInput = document.getElementById('cat_slug') as HTMLInputElement | null;
+    const pageNumberInput = document.getElementById('page_number') as HTMLInputElement | null;
+    const pageExpectedInput = document.getElementById('page_expected_items') as HTMLInputElement | null;
+
+    const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
+    const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
+
+    const slugifyClient = (str: string) =>
+      String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    const getToken = () =>
+      tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
 
     const showLocalPreview = (
       imgEl: HTMLImageElement | null,
@@ -637,6 +1048,45 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       });
     }
 
+    function getCatalogueContext() {
+      const series = slugifyClient(catSeriesInput?.value || catTitleInput?.value || 'ostatne') || 'ostatne';
+      const title = (catTitleInput?.value || '').trim();
+      const year = (catYearInput?.value || '').trim();
+      const rawSlug = (catSlugInput?.value || '').trim();
+      const catalogueSlug =
+        slugifyClient(rawSlug) ||
+        slugifyClient(year ? `${title}-${year}` : title) ||
+        'katalog';
+      return { series, catalogueSlug };
+    }
+
+    async function uploadStructuredR2(params: {
+      token: string;
+      file: File;
+      kind: 'catalogue-cover' | 'catalogue-page';
+      series: string;
+      catalogueSlug: string;
+      pageNumber?: string;
+    }): Promise<string> {
+      const fd = new FormData();
+      fd.append('file', params.file);
+      fd.append('kind', params.kind);
+      fd.append('series', params.series);
+      fd.append('catalogueSlug', params.catalogueSlug);
+      if (params.pageNumber) fd.append('pageNumber', params.pageNumber);
+
+      const res = await fetch('/api/upload-image', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${params.token}` },
+        body: fd,
+      });
+      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      const data = await res.json();
+      const url = data?.url || data?.imageUrl || '';
+      if (!url) throw new Error('Endpoint nevrátil URL');
+      return url;
+    }
+
     function getVariantFolderSlug(): string {
       const mode = saveModeSel?.value || 'new_item';
       const color = (colorInput?.value || '').trim();
@@ -662,8 +1112,70 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       showLocalPreview(previewUvImg, previewUvEmpty, URL.createObjectURL(f));
     });
 
+    function setFilesOnScanInput(files: File[]) {
+      if (!files.length || !pageScanFileInput) return;
+      const dt = new DataTransfer();
+      for (const f of files) dt.items.add(f);
+      pageScanFileInput.files = dt.files;
+      showLocalPreview(
+        previewPageImg,
+        previewPageEmpty,
+        URL.createObjectURL(files[0]),
+        previewPageLabel,
+        files.length > 1 ? `Vybraných ${files.length} skenov` : `Vybraný sken: ${files[0].name}`
+      );
+    }
+
+    pageScanFileInput?.addEventListener('change', () => {
+      const files = Array.from(pageScanFileInput.files || []);
+      if (!files.length) return;
+      showLocalPreview(
+        previewPageImg,
+        previewPageEmpty,
+        URL.createObjectURL(files[0]),
+        previewPageLabel,
+        files.length > 1 ? `Vybraných ${files.length} skenov` : `Vybraný sken: ${files[0].name}`
+      );
+    });
+
+    pageDropZone?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      pageDropZone.classList.add('border-gold');
+    });
+    pageDropZone?.addEventListener('dragleave', () => {
+      pageDropZone.classList.remove('border-gold');
+    });
+    pageDropZone?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      pageDropZone.classList.remove('border-gold');
+      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+      setFilesOnScanInput(files);
+    });
+    pageDropZone?.addEventListener('paste', (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const files = items
+        .filter((it) => it.type.startsWith('image/'))
+        .map((it) => it.getAsFile())
+        .filter((f): f is File => Boolean(f));
+      if (files.length) {
+        e.preventDefault();
+        setFilesOnScanInput(files);
+      }
+    });
+
+    pageImageUrlInput?.addEventListener('input', () => {
+      const val = (pageImageUrlInput.value || '').trim();
+      showLocalPreview(
+        previewPageImg,
+        previewPageEmpty,
+        val,
+        previewPageLabel,
+        val ? 'URL skenu' : 'Bez náhľadu'
+      );
+    });
+
     uploadBtn?.addEventListener('click', async () => {
-      const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      const token = getToken();
       const file = fileInput?.files?.[0];
       const slug = (idInput?.value || '').trim();
       const variantSlug = getVariantFolderSlug();
@@ -704,7 +1216,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
     });
 
     uploadUvBtn?.addEventListener('click', async () => {
-      const token = tokenInput?.value.trim() || sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+      const token = getToken();
       const rawFile = uvFileInput?.files?.[0];
       const slug = (idInput?.value || '').trim();
       const variantSlug = getVariantFolderSlug();
@@ -744,14 +1256,161 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       showLocalPreview(previewUvImg, previewUvEmpty, '');
       if (uvUploadStatusText) uvUploadStatusText.textContent = 'UV fotka vymazaná.';
     });
+
+    uploadCatCoverBtn?.addEventListener('click', async () => {
+      const token = getToken();
+      const file = catCoverFileInput?.files?.[0];
+      if (!token) {
+        if (catPageUploadStatus) catPageUploadStatus.textContent = 'Chýba Admin upload token.';
+        return;
+      }
+      if (!file) {
+        if (catPageUploadStatus) catPageUploadStatus.textContent = 'Najprv vyber súbor obálky.';
+        return;
+      }
+
+      uploadCatCoverBtn.disabled = true;
+      if (catPageUploadStatus) catPageUploadStatus.textContent = 'Nahrávam obálku...';
+
+      try {
+        const { series, catalogueSlug } = getCatalogueContext();
+        const url = await uploadStructuredR2({
+          token,
+          file,
+          kind: 'catalogue-cover',
+          series,
+          catalogueSlug,
+        });
+        if (catCoverUrlInput) catCoverUrlInput.value = url;
+        if (catPageUploadStatus) {
+          catPageUploadStatus.textContent = `Obálka nahraná do catalogues/${series}/${catalogueSlug}/.`;
+        }
+      } catch (err: any) {
+        if (catPageUploadStatus) catPageUploadStatus.textContent = `Chyba: ${err?.message || err}`;
+      } finally {
+        uploadCatCoverBtn.disabled = false;
+      }
+    });
+
+    uploadPageScanBtn?.addEventListener('click', async () => {
+      const token = getToken();
+      const files = Array.from(pageScanFileInput?.files || []).sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+      );
+      const { series, catalogueSlug } = getCatalogueContext();
+      const catSel = document.getElementById('catalogue_select') as HTMLSelectElement | null;
+      const catId = catSel?.value || '';
+      const expectedRaw = pageExpectedInput?.value ? Number(pageExpectedInput.value) : null;
+
+      if (!token) {
+        if (catPageUploadStatus) catPageUploadStatus.textContent = 'Chýba Admin upload token.';
+        return;
+      }
+      if (!files.length) {
+        if (catPageUploadStatus) catPageUploadStatus.textContent = 'Najprv vyber sken strany.';
+        return;
+      }
+
+      uploadPageScanBtn.disabled = true;
+
+      try {
+        if (files.length === 1) {
+          const pageNum = (pageNumberInput?.value || '').trim() || '1';
+          if (catPageUploadStatus) catPageUploadStatus.textContent = 'Nahrávam sken...';
+          const url = await uploadStructuredR2({
+            token,
+            file: files[0],
+            kind: 'catalogue-page',
+            series,
+            catalogueSlug,
+            pageNumber: pageNum,
+          });
+          if (pageImageUrlInput) pageImageUrlInput.value = url;
+          showLocalPreview(previewPageImg, previewPageEmpty, url, previewPageLabel, `Nahrané: strana ${pageNum}`);
+          if (catPageUploadStatus) {
+            catPageUploadStatus.textContent = `Sken nahraný do catalogues/${series}/${catalogueSlug}/pages/.`;
+          }
+        } else {
+          if (!catId) throw new Error('Najprv vyber alebo ulož katalóg.');
+          const startNum = Number(pageNumberInput?.value || 1) || 1;
+
+          for (let i = 0; i < files.length; i++) {
+            const pageNum = startNum + i;
+            if (catPageUploadStatus) {
+              catPageUploadStatus.textContent = `Nahrávam ${i + 1} / ${files.length} (strana ${pageNum})...`;
+            }
+
+            const url = await uploadStructuredR2({
+              token,
+              file: files[i],
+              kind: 'catalogue-page',
+              series,
+              catalogueSlug,
+              pageNumber: String(pageNum),
+            });
+
+            const payload: Record<string, any> = { catalogue_id: catId, page_number: pageNum, image_url: url };
+            if (expectedRaw !== null && !Number.isNaN(expectedRaw)) {
+              payload.expected_items_count = expectedRaw;
+            }
+
+            let dbRes = await fetch(`${SUPABASE_URL}/catalogue_pages`, {
+              method: 'POST',
+              headers: {
+                apikey: SUPABASE_KEY,
+                Authorization: `Bearer ${SUPABASE_KEY}`,
+                'Content-Type': 'application/json',
+                Prefer: 'return=representation',
+              },
+              body: JSON.stringify(payload),
+            });
+
+            if (!dbRes.ok && 'expected_items_count' in payload) {
+              delete payload.expected_items_count;
+              dbRes = await fetch(`${SUPABASE_URL}/catalogue_pages`, {
+                method: 'POST',
+                headers: {
+                  apikey: SUPABASE_KEY,
+                  Authorization: `Bearer ${SUPABASE_KEY}`,
+                  'Content-Type': 'application/json',
+                  Prefer: 'return=representation',
+                },
+                body: JSON.stringify(payload),
+              });
+              if (dbRes.ok) {
+                const created = await dbRes.json();
+                const createdId = created?.[0]?.id;
+                if (createdId && expectedRaw !== null) {
+                  window.dispatchEvent(
+                    new CustomEvent('ga:save-local-expected-count', {
+                      detail: { pageId: createdId, expected: expectedRaw },
+                    })
+                  );
+                }
+              }
+            }
+            if (!dbRes.ok) throw new Error(`DB (${dbRes.status}): ${await dbRes.text()}`);
+          }
+
+          if (catPageUploadStatus) catPageUploadStatus.textContent = `Nahraných a uložených ${files.length} strán.`;
+          window.dispatchEvent(new CustomEvent('ga:reload-catalogues'));
+        }
+      } catch (err: any) {
+        if (catPageUploadStatus) catPageUploadStatus.textContent = `Chyba: ${err?.message || err}`;
+      } finally {
+        uploadPageScanBtn.disabled = false;
+      }
+    });
   </script>
 
   <script is:inline define:vars={{ designersList: sortedDesigners, glassworksList: sortedGlassworks }}>
     (() => {
       const SUPABASE_URL = 'https://trtlhglkdukllkqumlqp.supabase.co/rest/v1';
       const SUPABASE_KEY = 'sb_publishable_JF3Jge3Y6u1EDvAkwIHg3Q_wkkgEFN6';
+      const R2_PUBLIC_BASE_CLIENT = ''; // napr. 'https://pub-xxxx.r2.dev' ak chceš dopĺňať staré názvy súborov
       const PAGE_SIZE = 24;
       const CHANGELOG_KEY = 'ga_admin_changelog';
+      const EXPECTED_COUNTS_KEY = 'ga_catalogue_page_expected_counts';
 
       const baseHeaders = {
         apikey: SUPABASE_KEY,
@@ -766,6 +1425,82 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
 
       const designerNameById = Object.fromEntries((designersList || []).map((d) => [d.id, d.name]));
       const glassworkNameById = Object.fromEntries((glassworksList || []).map((g) => [g.id, g.name]));
+
+      function resolveAdminMediaUrl(raw) {
+        const val = String(raw || '').trim();
+        if (!val) return '';
+        if (/^https?:\/\//i.test(val) || val.startsWith('/')) return val;
+        if (R2_PUBLIC_BASE_CLIENT) {
+          return `${R2_PUBLIC_BASE_CLIENT.replace(/\/+$/, '')}/${val.replace(/^\/+/, '')}`;
+        }
+        return '';
+      }
+
+      function readLocalExpectedCounts() {
+        try {
+          const raw = localStorage.getItem(EXPECTED_COUNTS_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveLocalExpectedCount(pageId, expected) {
+        if (!pageId) return;
+        const map = readLocalExpectedCounts();
+        if (expected === null || expected === undefined || Number.isNaN(Number(expected)) || Number(expected) <= 0) {
+          delete map[String(pageId)];
+        } else {
+          map[String(pageId)] = Number(expected);
+        }
+        try {
+          localStorage.setItem(EXPECTED_COUNTS_KEY, JSON.stringify(map));
+        } catch {}
+      }
+
+      window.addEventListener('ga:save-local-expected-count', (e) => {
+        const d = e.detail || {};
+        saveLocalExpectedCount(d.pageId, d.expected);
+      });
+
+      const formHeading = document.getElementById('formHeading');
+      const bubbleItemsBtn = document.getElementById('bubbleItemsBtn');
+      const bubbleCataloguesBtn = document.getElementById('bubbleCataloguesBtn');
+      const sectionItemsAdmin = document.getElementById('sectionItemsAdmin');
+      const sectionCataloguesAdmin = document.getElementById('sectionCataloguesAdmin');
+
+      const activeBubbleClass =
+        'group text-left rounded-3xl p-6 transition shadow-xl cursor-pointer border-2 bg-gold/15 border-gold text-cream';
+      const inactiveBubbleClass =
+        'group text-left rounded-3xl p-6 transition shadow-xl cursor-pointer border bg-forest-light/70 hover:bg-forest-light border-forest-hover hover:border-gold/70 text-cream';
+
+      function switchSection(section, updateHash = true) {
+        const isCats = section === 'catalogues';
+        sectionItemsAdmin?.classList.toggle('hidden', isCats);
+        sectionCataloguesAdmin?.classList.toggle('hidden', !isCats);
+
+        if (bubbleItemsBtn) {
+          bubbleItemsBtn.className = !isCats ? activeBubbleClass : inactiveBubbleClass;
+          bubbleItemsBtn.setAttribute('aria-pressed', String(!isCats));
+        }
+        if (bubbleCataloguesBtn) {
+          bubbleCataloguesBtn.className = isCats ? activeBubbleClass : inactiveBubbleClass;
+          bubbleCataloguesBtn.setAttribute('aria-pressed', String(isCats));
+        }
+        if (formHeading) {
+          formHeading.textContent = isCats
+            ? 'Pridať, upraviť alebo zmazať katalóg a strany'
+            : 'Pridať, upraviť alebo zmazať model a farby';
+        }
+        if (updateHash) {
+          history.replaceState(null, '', isCats ? '#katalog' : '#predmety');
+        }
+        if (isCats) loadCataloguesAdmin();
+      }
+
+      bubbleItemsBtn?.addEventListener('click', () => switchSection('items'));
+      bubbleCataloguesBtn?.addEventListener('click', () => switchSection('catalogues'));
+      window.addEventListener('ga:reload-catalogues', () => loadCataloguesAdmin());
 
       const form = document.getElementById('adminAddForm');
       const statusEl = document.getElementById('adminStatus');
@@ -822,6 +1557,15 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
           .replace(/'/g, '&#39;');
       }
 
+      function slugify(str) {
+        return (str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+
       function readChangelog() {
         try {
           const raw = localStorage.getItem(CHANGELOG_KEY);
@@ -867,9 +1611,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         entries.unshift({ action, label, time });
         try {
           localStorage.setItem(CHANGELOG_KEY, JSON.stringify(entries.slice(0, 100)));
-        } catch {
-          // ignore quota errors
-        }
+        } catch {}
         renderChangelog();
       }
 
@@ -887,8 +1629,8 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         const uvImg = document.getElementById('preview_uv_img');
         const uvEmpty = document.getElementById('preview_uv_empty');
 
-        const cleanMain = String(mainSrc || '').trim();
-        const cleanUv = String(uvSrc || '').trim();
+        const cleanMain = resolveAdminMediaUrl(mainSrc);
+        const cleanUv = resolveAdminMediaUrl(uvSrc);
 
         if (mainImg && mainEmpty) {
           if (cleanMain) {
@@ -918,15 +1660,6 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         }
       }
 
-      function slugify(str) {
-        return (str || '')
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '');
-      }
-
       function buildVariantId(itemId, color) {
         const base = [itemId, slugify(color || 'variant')].filter(Boolean).join('-');
         const suffix =
@@ -937,7 +1670,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       }
 
       function getThumbSrc(variant) {
-        return variant?.thumb_url || variant?.image_url || '';
+        return resolveAdminMediaUrl(variant?.thumb_url || variant?.image_url || '');
       }
 
       function getItemSeries(item) {
@@ -978,6 +1711,7 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
       }
 
       function showStatus(el, msg, isError = false) {
+        if (!el) return;
         el.textContent = msg;
         el.className = isError
           ? 'rounded-xl px-4 py-3 text-sm font-medium bg-red-950/70 border border-red-500/50 text-red-200'
@@ -1638,6 +2372,703 @@ const sortedGlassworks = [...glassworks].sort((a, b) => (a.name || '').localeCom
         }
       });
 
+      // =========================================================
+      // LOGIKA PRE KATALÓGY, STRANY A PRIRAĎOVANIE VÁZ
+      // =========================================================
+      const catStatusEl = document.getElementById('catStatus');
+      const catalogueForm = document.getElementById('catalogueForm');
+      const resetCatalogueFormBtn = document.getElementById('resetCatalogueFormBtn');
+      const deleteCatalogueBtn = document.getElementById('deleteCatalogueBtn');
+      const catalogueSel = document.getElementById('catalogue_select');
+      const openCurrentCatalogueBtn = document.getElementById('openCurrentCatalogueBtn');
+      const publicCatalogueLink = document.getElementById('publicCatalogueLink');
+
+      const cataloguePageForm = document.getElementById('cataloguePageForm');
+      const resetPageFormBtn = document.getElementById('resetPageFormBtn');
+      const cataloguePageSel = document.getElementById('catalogue_page_select');
+      const cataloguePagesListEl = document.getElementById('cataloguePagesList');
+      const pageFormHeadingEl = document.getElementById('pageFormHeading');
+      const pageSubmitBtnEl = document.getElementById('pageSubmitBtn');
+      const pageExpectedInputEl = document.getElementById('page_expected_items');
+
+      const catItemSearchInput = document.getElementById('cat_item_search');
+      const catItemSortInput = document.getElementById('cat_item_sort');
+      const searchCatItemsBtn = document.getElementById('searchCatItemsBtn');
+      const catItemSearchResults = document.getElementById('catItemSearchResults');
+      const assignedPageHeadingEl = document.getElementById('assignedPageHeading');
+      const assignedPageItemsList = document.getElementById('assignedPageItemsList');
+      const missingPageItemsSummaryEl = document.getElementById('missingPageItemsSummary');
+      const pageCompletionBannerEl = document.getElementById('pageCompletionBanner');
+      const onlyMissingPhotoFilterEl = document.getElementById('onlyMissingPhotoFilter');
+
+      let cataloguesCache = [];
+      let pagesCache = [];
+      let pageCountsByPageId = {};
+      let pagePhotoCountsByPageId = {};
+      let assignedRowsCache = [];
+      let assignedVariantsByItemCache = {};
+
+      function updateCatalogueArchiveLinks(cat) {
+        if (!cat) {
+          if (openCurrentCatalogueBtn) openCurrentCatalogueBtn.href = '/katalogy/';
+          if (publicCatalogueLink) publicCatalogueLink.href = '/katalogy/';
+          return;
+        }
+        const seriesSlug = slugify(cat.series || cat.title || 'ostatne') || 'ostatne';
+        const catSlug =
+          slugify(cat.slug) ||
+          slugify(cat.year ? `${cat.title}-${cat.year}` : cat.title) ||
+          slugify(cat.id);
+        const href = `/katalogy/skupina/${seriesSlug}/${catSlug}/`;
+        if (openCurrentCatalogueBtn) openCurrentCatalogueBtn.href = href;
+        if (publicCatalogueLink) publicCatalogueLink.href = href;
+      }
+
+      document.querySelectorAll('.expected-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-expected-preset') || '';
+          if (pageExpectedInputEl) pageExpectedInputEl.value = val;
+        });
+      });
+
+      function getExpectedCountForPage(pageObj) {
+        if (!pageObj) return 0;
+        const dbVal = Number(pageObj.expected_items_count);
+        if (Number.isFinite(dbVal) && dbVal > 0) return dbVal;
+        const localMap = readLocalExpectedCounts();
+        const localVal = Number(localMap[String(pageObj.id)]);
+        return Number.isFinite(localVal) && localVal > 0 ? localVal : 0;
+      }
+
+      document.getElementById('cat_title')?.addEventListener('input', (e) => {
+        const titleVal = e.currentTarget.value;
+        const seriesField = document.getElementById('cat_series');
+        const slugField = document.getElementById('cat_slug');
+        const yearVal = document.getElementById('cat_year')?.value || '';
+        if (seriesField && !seriesField.value.trim()) {
+          seriesField.value = titleVal;
+        }
+        if (slugField && !document.getElementById('cat_edit_id').value) {
+          slugField.value = slugify(yearVal ? `${titleVal}-${yearVal}` : titleVal);
+        }
+      });
+
+      document.getElementById('cat_year')?.addEventListener('input', (e) => {
+        const yearVal = e.currentTarget.value;
+        const titleVal = document.getElementById('cat_title')?.value || '';
+        const slugField = document.getElementById('cat_slug');
+        if (slugField && !document.getElementById('cat_edit_id').value && titleVal) {
+          slugField.value = slugify(yearVal ? `${titleVal}-${yearVal}` : titleVal);
+        }
+      });
+
+      resetCatalogueFormBtn?.addEventListener('click', () => {
+        document.getElementById('cat_edit_id').value = '';
+        catalogueForm?.reset();
+        catalogueSel.value = '';
+        updateCatalogueArchiveLinks(null);
+        cataloguePageSel.innerHTML = '';
+        cataloguePagesListEl.innerHTML = '<p class="text-xs text-cream/50 col-span-full">Najprv ulož katalóg.</p>';
+        assignedPageItemsList.innerHTML = '<p class="text-cream/50">Vyber katalóg a stranu.</p>';
+        if (missingPageItemsSummaryEl) missingPageItemsSummaryEl.textContent = '';
+        if (pageCompletionBannerEl) pageCompletionBannerEl.className = 'hidden rounded-2xl px-4 py-3 text-xs border';
+        setPageFormMode('new');
+      });
+
+      resetPageFormBtn?.addEventListener('click', () => setPageFormMode('new'));
+      onlyMissingPhotoFilterEl?.addEventListener('change', renderAssignedPageItemsList);
+
+      function setPageFormMode(mode, pageObj = null) {
+        const editIdEl = document.getElementById('page_edit_id');
+        const numEl = document.getElementById('page_number');
+        const urlEl = document.getElementById('page_image_url');
+        const fileEl = document.getElementById('page_scan_file');
+        const prevImg = document.getElementById('preview_page_img');
+        const prevEmpty = document.getElementById('preview_page_empty');
+        const prevLabel = document.getElementById('preview_page_label');
+
+        if (fileEl) fileEl.value = '';
+
+        if (mode === 'edit' && pageObj) {
+          const resolvedImg = resolveAdminMediaUrl(pageObj.image_url);
+          editIdEl.value = pageObj.id;
+          numEl.value = pageObj.page_number ?? '';
+          urlEl.value = pageObj.image_url || '';
+          const exp = getExpectedCountForPage(pageObj);
+          if (pageExpectedInputEl) pageExpectedInputEl.value = exp > 0 ? String(exp) : '';
+          if (pageFormHeadingEl) pageFormHeadingEl.textContent = `Upraviť stranu ${pageObj.page_number}`;
+          if (pageSubmitBtnEl) pageSubmitBtnEl.textContent = 'Uložiť zmeny strany';
+          if (prevImg && prevEmpty) {
+            if (resolvedImg) {
+              prevImg.src = resolvedImg;
+              prevImg.classList.remove('hidden');
+              prevEmpty.classList.add('hidden');
+            } else {
+              prevImg.removeAttribute('src');
+              prevImg.classList.add('hidden');
+              prevEmpty.classList.remove('hidden');
+            }
+          }
+          if (prevLabel) prevLabel.textContent = `Strana ${pageObj.page_number}`;
+          return;
+        }
+
+        const catId = catalogueSel.value;
+        const catPages = pagesCache.filter((p) => String(p.catalogue_id ?? p.catalog_id) === String(catId));
+        const maxPage = catPages.reduce((acc, p) => Math.max(acc, Number(p.page_number) || 0), 0);
+
+        editIdEl.value = '';
+        numEl.value = String(maxPage + 1);
+        if (pageExpectedInputEl) pageExpectedInputEl.value = '';
+        urlEl.value = '';
+        if (pageFormHeadingEl) pageFormHeadingEl.textContent = 'Pridať ďalšiu stranu';
+        if (pageSubmitBtnEl) pageSubmitBtnEl.textContent = 'Pridať stranu';
+        if (prevImg) prevImg.removeAttribute('src');
+        prevImg?.classList.add('hidden');
+        prevEmpty?.classList.remove('hidden');
+        if (prevLabel) prevLabel.textContent = 'Bez náhľadu';
+      }
+
+      function renderCataloguePagesList(catPages) {
+        if (!cataloguePagesListEl) return;
+        if (!catPages.length) {
+          cataloguePagesListEl.innerHTML =
+            '<p class="text-xs text-cream/50 col-span-full">Tento katalóg zatiaľ nemá žiadne strany. Pridaj prvú nižšie.</p>';
+          return;
+        }
+
+        cataloguePagesListEl.innerHTML = '';
+        const activePageId = cataloguePageSel.value;
+
+        for (const p of catPages) {
+          const pid = String(p.id);
+          const isSelected = pid === String(activePageId);
+          const assignedCount = pageCountsByPageId[pid] || 0;
+          const withPhotoCount = pagePhotoCountsByPageId[pid] || 0;
+          const expectedCount = getExpectedCountForPage(p);
+          const denom = expectedCount > 0 ? expectedCount : assignedCount;
+          const isComplete = denom > 0 && withPhotoCount >= denom;
+          const resolvedImg = resolveAdminMediaUrl(p.image_url);
+
+          const card = document.createElement('div');
+          card.className = isSelected
+            ? 'bg-forest/80 border-2 border-gold rounded-2xl p-3 space-y-2.5'
+            : 'bg-forest/50 border border-forest-hover rounded-2xl p-3 space-y-2.5';
+
+          const thumb = resolvedImg
+            ? `<img src="${escapeHtml(resolvedImg)}" alt="Strana ${escapeHtml(p.page_number)}" loading="lazy" class="w-full h-full object-cover" />`
+            : `<div class="text-[11px] text-cream/40">Bez fotky</div>`;
+
+          card.innerHTML = `
+            <div class="aspect-[3/4] w-full rounded-xl bg-forest border border-forest-hover overflow-hidden flex items-center justify-center">
+              ${thumb}
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" class="select-page-btn text-xs font-bold text-gold hover:underline cursor-pointer text-left">
+                Strana ${escapeHtml(p.page_number ?? p.id)}
+                <span class="${isComplete ? 'text-emerald-300' : 'text-cream/70'} font-normal">
+                  (${withPhotoCount}/${denom || 0} váz)
+                </span>
+              </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="edit-page-btn bg-forest hover:bg-forest-hover text-cream border border-forest-hover text-[11px] px-2.5 py-1 rounded-full cursor-pointer">
+                  Upraviť
+                </button>
+                <button type="button" class="del-page-btn bg-red-950/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-[11px] px-2.5 py-1 rounded-full cursor-pointer">
+                  Zmazať
+                </button>
+              </div>
+            </div>
+          `;
+
+          card.querySelector('.select-page-btn').addEventListener('click', () => {
+            cataloguePageSel.value = pid;
+            renderCataloguePagesList(catPages);
+            loadAssignedPageItems();
+          });
+
+          card.querySelector('.edit-page-btn').addEventListener('click', () => {
+            cataloguePageSel.value = pid;
+            setPageFormMode('edit', p);
+            renderCataloguePagesList(catPages);
+            loadAssignedPageItems();
+          });
+
+          card.querySelector('.del-page-btn').addEventListener('click', async () => {
+            if (!confirm(`Zmazať stranu ${p.page_number}?`)) return;
+            const res = await fetch(`${SUPABASE_URL}/catalogue_pages?id=eq.${encodeURIComponent(p.id)}`, {
+              method: 'DELETE',
+              headers: writeHeaders,
+            });
+            if (!res.ok) {
+              showStatus(catStatusEl, `Chyba pri mazaní strany: ${res.status}`, true);
+              return;
+            }
+            saveLocalExpectedCount(p.id, null);
+            showStatus(catStatusEl, `Strana ${p.page_number} bola zmazaná.`);
+            logChange('Zmazaná strana', `Strana ${p.page_number}`);
+            await loadCataloguesAdmin();
+          });
+
+          cataloguePagesListEl.appendChild(card);
+        }
+      }
+
+      async function loadCataloguesAdmin() {
+        try {
+          const [catRes, pageRes, linkRes] = await Promise.all([
+            fetch(`${SUPABASE_URL}/catalogues?select=*&order=id.asc`, { headers: baseHeaders }),
+            fetch(`${SUPABASE_URL}/catalogue_pages?select=*&order=page_number.asc`, { headers: baseHeaders }),
+            fetch(`${SUPABASE_URL}/catalogue_page_items?select=page_id,item_id`, { headers: baseHeaders }),
+          ]);
+          cataloguesCache = catRes.ok ? await catRes.json() : [];
+          pagesCache = pageRes.ok ? await pageRes.json() : [];
+          const links = linkRes.ok ? await linkRes.json() : [];
+
+          pageCountsByPageId = {};
+          pagePhotoCountsByPageId = {};
+
+          const linkItemIds = [...new Set(links.map((l) => l.item_id).filter(Boolean))];
+          const itemHasPhotoMap = {};
+          if (linkItemIds.length) {
+            const varRes = await fetch(
+              `${SUPABASE_URL}/item_variants?item_id=in.(${encodeURIComponent(linkItemIds.join(',')).replace(/%2C/g, ',')})&select=item_id,image_url,thumb_url`,
+              { headers: baseHeaders }
+            );
+            if (varRes.ok) {
+              const vars = await varRes.json();
+              for (const v of vars) {
+                if (resolveAdminMediaUrl(v.thumb_url || v.image_url)) itemHasPhotoMap[v.item_id] = true;
+              }
+            }
+          }
+
+          for (const l of links) {
+            const k = String(l.page_id);
+            pageCountsByPageId[k] = (pageCountsByPageId[k] || 0) + 1;
+            if (itemHasPhotoMap[l.item_id]) {
+              pagePhotoCountsByPageId[k] = (pagePhotoCountsByPageId[k] || 0) + 1;
+            }
+          }
+
+          const prevCat = catalogueSel.value;
+          catalogueSel.innerHTML = '<option value="">— Vyber existujúci katalóg —</option>';
+          for (const c of cataloguesCache) {
+            catalogueSel.add(new Option(`${c.title || c.name || c.id}${c.year ? ` (${c.year})` : ''}`, String(c.id)));
+          }
+          if (prevCat && cataloguesCache.some((c) => String(c.id) === prevCat)) {
+            catalogueSel.value = prevCat;
+          } else if (cataloguesCache[0]) {
+            catalogueSel.value = String(cataloguesCache[0].id);
+          }
+
+          syncCatalogueFormFromSelect();
+          populateCataloguePagesDropdown();
+        } catch (err) {
+          showStatus(catStatusEl, `Chyba pri načítaní katalógov: ${err.message}`, true);
+        }
+      }
+
+      function syncCatalogueFormFromSelect() {
+        const cat = cataloguesCache.find((c) => String(c.id) === String(catalogueSel.value));
+        updateCatalogueArchiveLinks(cat || null);
+        if (!cat) return;
+        document.getElementById('cat_edit_id').value = cat.id;
+        document.getElementById('cat_title').value = cat.title || cat.name || '';
+        document.getElementById('cat_series').value = cat.series || cat.title || '';
+        document.getElementById('cat_slug').value = cat.slug || '';
+        document.getElementById('cat_year').value = cat.year || '';
+        document.getElementById('cat_cover_url').value = cat.cover_image_url || cat.cover_url || cat.image_url || '';
+      }
+
+      function populateCataloguePagesDropdown() {
+        const catId = catalogueSel.value;
+        const catPages = pagesCache.filter((p) => String(p.catalogue_id ?? p.catalog_id) === String(catId));
+        const prevPage = cataloguePageSel.value;
+
+        cataloguePageSel.innerHTML = '';
+        for (const p of catPages) {
+          cataloguePageSel.add(new Option(`Strana ${p.page_number ?? p.id}`, String(p.id)));
+        }
+        if (prevPage && catPages.some((p) => String(p.id) === prevPage)) {
+          cataloguePageSel.value = prevPage;
+        } else if (catPages[0]) {
+          cataloguePageSel.value = String(catPages[0].id);
+        }
+
+        renderCataloguePagesList(catPages);
+        setPageFormMode('new');
+        loadAssignedPageItems();
+      }
+
+      catalogueSel?.addEventListener('change', () => {
+        syncCatalogueFormFromSelect();
+        populateCataloguePagesDropdown();
+      });
+
+      catalogueForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('cat_edit_id').value.trim();
+        const title = document.getElementById('cat_title').value.trim();
+        const series = document.getElementById('cat_series')?.value.trim() || title;
+        const year = document.getElementById('cat_year').value.trim() || null;
+        const slug =
+          document.getElementById('cat_slug').value.trim() ||
+          slugify(year ? `${title}-${year}` : title);
+        const cover_image_url = document.getElementById('cat_cover_url').value.trim() || null;
+
+        try {
+          const payload = { title, series, slug, year, cover_image_url };
+          let res = editId
+            ? await fetch(`${SUPABASE_URL}/catalogues?id=eq.${encodeURIComponent(editId)}`, {
+                method: 'PATCH',
+                headers: writeHeaders,
+                body: JSON.stringify(payload),
+              })
+            : await fetch(`${SUPABASE_URL}/catalogues`, {
+                method: 'POST',
+                headers: writeHeaders,
+                body: JSON.stringify(payload),
+              });
+
+          if (!res.ok && 'series' in payload) {
+            const { series: _omit, ...fallbackPayload } = payload;
+            res = editId
+              ? await fetch(`${SUPABASE_URL}/catalogues?id=eq.${encodeURIComponent(editId)}`, {
+                  method: 'PATCH',
+                  headers: writeHeaders,
+                  body: JSON.stringify(fallbackPayload),
+                })
+              : await fetch(`${SUPABASE_URL}/catalogues`, {
+                  method: 'POST',
+                  headers: writeHeaders,
+                  body: JSON.stringify(fallbackPayload),
+                });
+          }
+
+          if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+          showStatus(catStatusEl, `Katalóg "${title}" uložený.`);
+          logChange(editId ? 'Upravený katalóg' : 'Nový katalóg', title);
+          await loadCataloguesAdmin();
+        } catch (err) {
+          showStatus(catStatusEl, `Chyba katalógu: ${err.message}`, true);
+        }
+      });
+
+      deleteCatalogueBtn?.addEventListener('click', async () => {
+        const catId = document.getElementById('cat_edit_id').value.trim() || catalogueSel.value;
+        if (!catId) return;
+        if (!confirm('Naozaj chceš zmazať tento katalóg?')) return;
+        try {
+          const res = await fetch(`${SUPABASE_URL}/catalogues?id=eq.${encodeURIComponent(catId)}`, {
+            method: 'DELETE',
+            headers: writeHeaders,
+          });
+          if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+          showStatus(catStatusEl, 'Katalóg bol zmazaný.');
+          logChange('Zmazaný katalóg', catId);
+          document.getElementById('cat_edit_id').value = '';
+          catalogueForm?.reset();
+          await loadCataloguesAdmin();
+        } catch (err) {
+          showStatus(catStatusEl, `Chyba pri mazaní katalógu: ${err.message}`, true);
+        }
+      });
+
+      cataloguePageForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const catId = catalogueSel.value;
+        if (!catId) {
+          showStatus(catStatusEl, 'Najprv vyber alebo vytvor katalóg.', true);
+          return;
+        }
+        const editPageId = document.getElementById('page_edit_id').value.trim();
+        const page_number = Number(document.getElementById('page_number').value);
+        const image_url = document.getElementById('page_image_url').value.trim();
+        const expectedRaw = pageExpectedInputEl?.value ? Number(pageExpectedInputEl.value) : null;
+
+        try {
+          const duplicate = pagesCache.find(
+            (p) =>
+              String(p.catalogue_id ?? p.catalog_id) === String(catId) &&
+              Number(p.page_number) === page_number &&
+              String(p.id) !== String(editPageId)
+          );
+          if (duplicate) {
+            showStatus(catStatusEl, `Strana ${page_number} už v tomto katalógu existuje.`, true);
+            return;
+          }
+
+          const payload = { page_number, image_url };
+          if (expectedRaw !== null && !Number.isNaN(expectedRaw)) {
+            payload.expected_items_count = expectedRaw > 0 ? expectedRaw : null;
+          }
+
+          let res = editPageId
+            ? await fetch(`${SUPABASE_URL}/catalogue_pages?id=eq.${encodeURIComponent(editPageId)}`, {
+                method: 'PATCH',
+                headers: writeHeaders,
+                body: JSON.stringify(payload),
+              })
+            : await fetch(`${SUPABASE_URL}/catalogue_pages`, {
+                method: 'POST',
+                headers: { ...baseHeaders, Prefer: 'return=representation' },
+                body: JSON.stringify({ catalogue_id: catId, ...payload }),
+              });
+
+          let savedPageId = editPageId;
+          if (!res.ok && 'expected_items_count' in payload) {
+            const fallbackPayload = { page_number, image_url };
+            res = editPageId
+              ? await fetch(`${SUPABASE_URL}/catalogue_pages?id=eq.${encodeURIComponent(editPageId)}`, {
+                  method: 'PATCH',
+                  headers: writeHeaders,
+                  body: JSON.stringify(fallbackPayload),
+                })
+              : await fetch(`${SUPABASE_URL}/catalogue_pages`, {
+                  method: 'POST',
+                  headers: { ...baseHeaders, Prefer: 'return=representation' },
+                  body: JSON.stringify({ catalogue_id: catId, ...fallbackPayload }),
+                });
+            if (res.ok) {
+              if (!editPageId) {
+                const created = await res.json();
+                savedPageId = created?.[0]?.id || '';
+              }
+              saveLocalExpectedCount(savedPageId, expectedRaw);
+            }
+          } else if (res.ok && !editPageId) {
+            const created = await res.json();
+            savedPageId = created?.[0]?.id || '';
+            if (expectedRaw !== null) saveLocalExpectedCount(savedPageId, expectedRaw);
+          }
+
+          if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+          showStatus(catStatusEl, editPageId ? `Strana ${page_number} upravená.` : `Strana ${page_number} pridaná.`);
+          logChange(editPageId ? 'Upravená strana' : 'Strana katalógu', `Strana ${page_number}`);
+          await loadCataloguesAdmin();
+        } catch (err) {
+          showStatus(catStatusEl, `Chyba strany: ${err.message}`, true);
+        }
+      });
+
+      async function searchItemsForCatalogue() {
+        const q = (catItemSearchInput?.value || '').trim();
+        let url = `${SUPABASE_URL}/items?select=id,title,model_code,designer_id&limit=12&order=id.asc`;
+        if (q) {
+          const safeQ = encodeURIComponent(q);
+          url += `&or=(title.ilike.*${safeQ}*,model_code.ilike.*${safeQ}*,id.ilike.*${safeQ}*)`;
+        }
+        const res = await fetch(url, { headers: baseHeaders });
+        const rows = res.ok ? await res.json() : [];
+
+        catItemSearchResults.innerHTML = '';
+        if (!rows.length) {
+          catItemSearchResults.innerHTML = '<p class="text-xs text-cream/50">Žiadne vázy.</p>';
+          return;
+        }
+
+        const ids = rows.map((r) => r.id).filter(Boolean);
+        const varsByItem = {};
+        if (ids.length) {
+          const vRes = await fetch(
+            `${SUPABASE_URL}/item_variants?item_id=in.(${encodeURIComponent(ids.join(',')).replace(/%2C/g, ',')})&select=item_id,thumb_url,image_url,color`,
+            { headers: baseHeaders }
+          );
+          if (vRes.ok) {
+            for (const v of await vRes.json()) {
+              if (!varsByItem[v.item_id]) varsByItem[v.item_id] = [];
+              varsByItem[v.item_id].push(v);
+            }
+          }
+        }
+
+        for (const it of rows) {
+          const v = (varsByItem[it.id] || [])[0] || {};
+          const thumb = resolveAdminMediaUrl(v.thumb_url || v.image_url);
+          const thumbHtml = thumb
+            ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" class="w-11 h-11 rounded-lg object-cover bg-forest border border-forest-hover shrink-0" />`
+            : `<div class="w-11 h-11 rounded-lg bg-forest border border-forest-hover shrink-0 flex items-center justify-center text-[9px] text-cream/40">Bez</div>`;
+
+          const div = document.createElement('div');
+          div.className = 'flex items-center justify-between gap-2.5 bg-forest/55 border border-forest-hover rounded-xl px-3 py-2';
+          div.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${thumbHtml}
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-gold truncate">${escapeHtml(it.model_code || it.id)}</p>
+                <p class="text-[11px] text-cream/65 truncate">${escapeHtml(it.title || designerNameById[it.designer_id] || '')}</p>
+              </div>
+            </div>
+            <button type="button" class="bg-gold text-forest text-xs font-bold px-3 py-1 rounded-full cursor-pointer shrink-0">+ Priradiť</button>
+          `;
+          div.querySelector('button').addEventListener('click', () => assignItemToPage(it.id));
+          catItemSearchResults.appendChild(div);
+        }
+      }
+
+      async function assignItemToPage(itemId) {
+        const pageId = cataloguePageSel.value;
+        if (!pageId) {
+          showStatus(catStatusEl, 'Najprv vyber stranu katalógu.', true);
+          return;
+        }
+        const sortOrder = Number(catItemSortInput?.value || 0);
+        try {
+          const res = await fetch(`${SUPABASE_URL}/catalogue_page_items`, {
+            method: 'POST',
+            headers: writeHeaders,
+            body: JSON.stringify({ page_id: pageId, item_id: itemId, sort_order: sortOrder }),
+          });
+          if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+          showStatus(catStatusEl, `Váza "${itemId}" priradená na stranu.`);
+          logChange('Katalóg váza', `${itemId} -> strana ${pageId}`);
+          if (catItemSortInput) catItemSortInput.value = String(sortOrder + 1);
+          await loadCataloguesAdmin();
+        } catch (err) {
+          showStatus(catStatusEl, `Chyba priradenia: ${err.message}`, true);
+        }
+      }
+
+      function renderAssignedPageItemsList() {
+        assignedPageItemsList.innerHTML = '';
+        const pageId = cataloguePageSel.value;
+        const pageObj = pagesCache.find((p) => String(p.id) === String(pageId));
+        const expectedCount = getExpectedCountForPage(pageObj);
+
+        const rowsWithMeta = assignedRowsCache.map((r) => {
+          const vars = assignedVariantsByItemCache[r.item_id] || [];
+          const thumb = resolveAdminMediaUrl(vars[0]?.thumb_url || vars[0]?.image_url || '');
+          const hasPhoto = vars.some((v) => Boolean(resolveAdminMediaUrl(v.thumb_url || v.image_url)));
+          const hasUv = vars.some((v) => Boolean(resolveAdminMediaUrl(v.uv_image_url)));
+          return { r, thumb, hasPhoto, hasUv };
+        });
+
+        const withPhotoCount = rowsWithMeta.filter((x) => x.hasPhoto).length;
+        const denom = expectedCount > 0 ? expectedCount : rowsWithMeta.length;
+        const isComplete = denom > 0 && withPhotoCount >= denom;
+
+        if (missingPageItemsSummaryEl) {
+          missingPageItemsSummaryEl.textContent =
+            denom > 0
+              ? `Stav strany: ${withPhotoCount}/${denom} váz s fotkou (priradené: ${rowsWithMeta.length})`
+              : `Priradené: ${rowsWithMeta.length} váz`;
+        }
+
+        if (pageCompletionBannerEl && pageObj) {
+          pageCompletionBannerEl.classList.remove('hidden');
+          if (isComplete) {
+            pageCompletionBannerEl.className =
+              'rounded-2xl px-4 py-3 text-xs border bg-emerald-950/50 border-emerald-400/50 text-emerald-200';
+            pageCompletionBannerEl.textContent = `${withPhotoCount}/${denom} váz — Ďakujeme, že ste nám pomohli s katalogizáciou tejto strany.`;
+          } else {
+            pageCompletionBannerEl.className =
+              'rounded-2xl px-4 py-3 text-xs border bg-forest/70 border-gold/50 text-cream';
+            pageCompletionBannerEl.textContent = `${withPhotoCount}/${denom} váz — Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.`;
+          }
+        }
+
+        if (!rowsWithMeta.length) {
+          assignedPageItemsList.innerHTML = '<p class="text-cream/50">Na tejto strane zatiaľ nie sú priradené vázy.</p>';
+          return;
+        }
+
+        const onlyMissing = Boolean(onlyMissingPhotoFilterEl?.checked);
+        const filtered = onlyMissing ? rowsWithMeta.filter((x) => !x.hasPhoto) : rowsWithMeta;
+
+        if (!filtered.length) {
+          assignedPageItemsList.innerHTML = '<p class="text-cream/50">Všetky priradené vázy na tejto strane už majú fotku.</p>';
+          return;
+        }
+
+        for (const { r, thumb, hasPhoto, hasUv } of filtered) {
+          const rowEl = document.createElement('div');
+          rowEl.className = 'flex flex-wrap items-center justify-between gap-3 bg-forest/55 border border-forest-hover rounded-xl px-3.5 py-2';
+          const thumbHtml = thumb
+            ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" class="w-10 h-10 rounded-lg object-cover bg-forest border border-forest-hover shrink-0" />`
+            : `<div class="w-10 h-10 rounded-lg bg-forest border border-forest-hover shrink-0 flex items-center justify-center text-[9px] text-cream/40">Bez</div>`;
+
+          rowEl.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2.5 text-xs text-cream">
+              ${thumbHtml}
+              <strong class="text-gold">#${escapeHtml(r.sort_order ?? 0)}</strong>
+              <span>${escapeHtml(r.item_id)}</span>
+              ${
+                !hasPhoto
+                  ? '<span class="bg-red-950/80 text-red-200 border border-red-500/40 text-[10px] px-2 py-0.5 rounded-full">Chýba foto</span>'
+                  : '<span class="bg-forest text-cream/70 border border-forest-hover text-[10px] px-2 py-0.5 rounded-full">Má foto</span>'
+              }
+              ${
+                !hasUv
+                  ? '<span class="bg-forest text-uv/80 border border-uv/35 text-[10px] px-2 py-0.5 rounded-full">Bez UV</span>'
+                  : ''
+              }
+            </div>
+            <button type="button" class="text-xs text-red-300 hover:text-red-200 cursor-pointer">Odobrať</button>
+          `;
+          rowEl.querySelector('button').addEventListener('click', async () => {
+            await fetch(`${SUPABASE_URL}/catalogue_page_items?id=eq.${encodeURIComponent(r.id)}`, {
+              method: 'DELETE',
+              headers: writeHeaders,
+            });
+            await loadCataloguesAdmin();
+          });
+          assignedPageItemsList.appendChild(rowEl);
+        }
+      }
+
+      async function loadAssignedPageItems() {
+        const pageId = cataloguePageSel.value;
+        const pageObj = pagesCache.find((p) => String(p.id) === String(pageId));
+        if (assignedPageHeadingEl) {
+          assignedPageHeadingEl.textContent = pageObj
+            ? `Priradené vázy na strane ${pageObj.page_number}`
+            : 'Priradené vázy na vybranej strane';
+        }
+        if (!pageId) {
+          assignedRowsCache = [];
+          assignedVariantsByItemCache = {};
+          assignedPageItemsList.innerHTML = '<p class="text-cream/50">Vyber katalóg a stranu.</p>';
+          if (missingPageItemsSummaryEl) missingPageItemsSummaryEl.textContent = '';
+          if (pageCompletionBannerEl) pageCompletionBannerEl.className = 'hidden rounded-2xl px-4 py-3 text-xs border';
+          return;
+        }
+
+        const res = await fetch(
+          `${SUPABASE_URL}/catalogue_page_items?page_id=eq.${encodeURIComponent(pageId)}&order=sort_order.asc`,
+          { headers: baseHeaders }
+        );
+        assignedRowsCache = res.ok ? await res.json() : [];
+        assignedVariantsByItemCache = {};
+
+        const itemIds = [...new Set(assignedRowsCache.map((r) => r.item_id).filter(Boolean))];
+        if (itemIds.length) {
+          const varRes = await fetch(
+            `${SUPABASE_URL}/item_variants?item_id=in.(${encodeURIComponent(itemIds.join(',')).replace(/%2C/g, ',')})&select=item_id,image_url,thumb_url,uv_image_url`,
+            { headers: baseHeaders }
+          );
+          if (varRes.ok) {
+            const vars = await varRes.json();
+            for (const v of vars) {
+              if (!assignedVariantsByItemCache[v.item_id]) assignedVariantsByItemCache[v.item_id] = [];
+              assignedVariantsByItemCache[v.item_id].push(v);
+            }
+          }
+        }
+
+        renderAssignedPageItemsList();
+      }
+
+      searchCatItemsBtn?.addEventListener('click', searchItemsForCatalogue);
+      catItemSearchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          searchItemsForCatalogue();
+        }
+      });
+
+      const initialSection = window.location.hash === '#katalog' ? 'catalogues' : 'items';
+      switchSection(initialSection, false);
       renderChangelog();
       fetchPage(0, '');
     })();

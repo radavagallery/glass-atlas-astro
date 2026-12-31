@@ -1,0 +1,171 @@
+---
+import Layout from '../../../../../layouts/Layout.astro';
+import { loadAllGlassData, buildCatalogues } from '../../../../../lib/supabase';
+
+export async function getStaticPaths() {
+  const slugifyLocal = (str: string): string =>
+    String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  const getSeriesNameLocal = (cat: any): string => {
+    const raw =
+      cat?.series ||
+      cat?.group_name ||
+      cat?.groupName ||
+      cat?.collection ||
+      cat?.glasswork ||
+      cat?.glassworkName ||
+      '';
+    const trimmed = String(raw).trim();
+    if (trimmed) return trimmed;
+
+    const title = String(cat?.title || '').trim();
+    const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
+    return match ? match[1].trim() : title || 'Ostatné';
+  };
+
+  const data = await loadAllGlassData();
+  const catalogues = buildCatalogues(data);
+  const paths: any[] = [];
+  const seenCatalogueSlugs = new Set<string>();
+
+  for (const catalogue of catalogues) {
+    const seriesName = getSeriesNameLocal(catalogue);
+    const series = slugifyLocal(seriesName) || 'ostatne';
+    const baseSlug = catalogue?.slug || slugifyLocal(catalogue?.title || catalogue?.id || 'katalog');
+    let slug = baseSlug;
+    let catCounter = 2;
+    while (seenCatalogueSlugs.has(`${series}/${slug}`)) {
+      slug = `${baseSlug}-${catCounter++}`;
+    }
+    seenCatalogueSlugs.add(`${series}/${slug}`);
+
+    const pages = Array.isArray(catalogue?.pages) ? catalogue.pages : [];
+    const seenPageSlugs = new Map<string, number>();
+
+    pages.forEach((page: any, index: number) => {
+      const pageNum = page?.page_number ?? page?.pageNumber ?? index + 1;
+      const basePageSlug = `strana-${pageNum}`;
+      const count = (seenPageSlugs.get(basePageSlug) || 0) + 1;
+      seenPageSlugs.set(basePageSlug, count);
+      const pageSlug = count === 1 ? basePageSlug : `${basePageSlug}-${count}`;
+
+      paths.push({
+        params: { series, slug, page: pageSlug },
+        props: {
+          series,
+          seriesName,
+          catalogue: { ...catalogue, _safeSlug: slug },
+          page,
+          pageNum,
+        },
+      });
+    });
+  }
+
+  return paths;
+}
+
+const { series, seriesName, catalogue, page, pageNum } = Astro.props;
+const editionLabel = catalogue?.year ? `${seriesName} ${catalogue.year}` : catalogue?.title || '';
+const imgUrl = page?.image_url || page?.imageUrl || '';
+const entries = Array.isArray(page?.items) ? page.items : [];
+const expectedRaw = Number(page?.expected_items_count ?? page?.expectedItemsCount ?? 0);
+const withPhotoCount = entries.filter((it: any) =>
+  Boolean(it?.thumbUrl || it?.imageUrl || it?.image_url)
+).length;
+const denom = expectedRaw > 0 ? expectedRaw : entries.length;
+const isComplete = denom > 0 && withPhotoCount >= denom;
+---
+
+<Layout title={`${editionLabel} – Strana ${pageNum} | Glass Atlas`}>
+  <section class="fade-in space-y-8">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
+      <a href="/" class="hover:text-gold transition">Domov</a>
+      <span>/</span>
+      <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
+      <span>/</span>
+      <a href={`/katalogy/skupina/${series}/`} class="hover:text-gold transition">{seriesName}</a>
+      <span>/</span>
+      <a href={`/katalogy/skupina/${series}/${catalogue._safeSlug}/`} class="hover:text-gold transition">
+        {editionLabel}
+      </a>
+      <span>/</span>
+      <span class="text-gold font-semibold">Strana {pageNum}</span>
+    </nav>
+
+    <div class="border-b border-forest-light pb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-gold text-xs uppercase tracking-widest font-semibold">{editionLabel}</p>
+        <h1 class="font-display text-4xl text-cream mt-1">Strana {pageNum}</h1>
+      </div>
+      {denom > 0 && (
+        <span
+          class={`text-xs font-semibold px-3 py-1 rounded-full border ${
+            isComplete
+              ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200'
+              : 'bg-forest border-gold/50 text-gold'
+          }`}
+        >
+          {withPhotoCount}/{denom} váz
+        </span>
+      )}
+    </div>
+
+    {denom > 0 && (
+      <div
+        class={`rounded-2xl px-4 py-3 text-sm border ${
+          isComplete
+            ? 'bg-emerald-950/45 border-emerald-400/50 text-emerald-200'
+            : 'bg-forest-light/60 border-gold/50 text-cream'
+        }`}
+      >
+        {isComplete
+          ? 'Ďakujeme, že ste nám pomohli s katalogizáciou tejto strany.'
+          : 'Pomôž nám s katalogizáciou a tvoja váza dostane svoje vlastné miesto na stránke.'}
+      </div>
+    )}
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-6 bg-forest-light/55 border border-forest-hover rounded-2xl overflow-hidden">
+        {imgUrl ? (
+          <img
+            src={imgUrl}
+            alt={`${editionLabel} – strana ${pageNum}`}
+            onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+            class="w-full h-auto object-contain"
+          />
+        ) : null}
+        <div
+          class={`${imgUrl ? 'hidden' : 'flex'} aspect-[3/4] items-center justify-center text-xs text-cream/40`}
+        >
+          Bez skenu strany
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 bg-forest-light/55 border border-forest-hover rounded-2xl p-5 space-y-4">
+        <h2 class="font-display text-2xl text-gold">Priradené vázy na strane</h2>
+        {entries.length === 0 ? (
+          <p class="text-sm text-cream/65">Na tejto strane zatiaľ nie sú priradené vázy.</p>
+        ) : (
+          <ul class="space-y-2 text-sm text-cream">
+            {entries.map((it: any) => (
+              <li class="bg-forest/55 border border-forest-hover rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <span class="truncate">{it?.title || it?.model_code || it?.id}</span>
+                {it?.slug && (
+                  <a href={`/predmet/${it.slug}/`} class="text-xs text-gold hover:underline shrink-0">
+                    Detail →
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  </section>
+</Layout>

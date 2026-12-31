@@ -12,6 +12,14 @@ type RuntimeEnv = Record<string, unknown> & {
   R2_PUBLIC_BASE?: string;
 };
 
+type UploadKind =
+  | "catalogue-cover"
+  | "catalogue-page"
+  | "item-day"
+  | "item-uv"
+  | "item-bottom"
+  | "generic";
+
 const jsonResponse = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -39,12 +47,76 @@ const getEnvValue = (runtimeEnv: RuntimeEnv, key: string): string => {
   return "";
 };
 
+const slugPart = (raw: unknown, fallback: string): string => {
+  const cleaned = String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || fallback;
+};
+
 const sanitizeFolder = (raw: string): string => {
-  const cleaned = raw
-    .replace(/[^a-zA-Z0-9/_-]/g, "")
-    .replace(/\.{2,}/g, "")
-    .replace(/^\/+|\/+$/g, "");
-  return cleaned || "items";
+  const parts = raw
+    .split("/")
+    .map((segment) => slugPart(segment, ""))
+    .filter(Boolean);
+  return parts.join("/") || "items";
+};
+
+const resolveKind = (rawKind: string, folder: string): UploadKind => {
+  const normalized = rawKind.trim().toLowerCase();
+  if (
+    normalized === "catalogue-cover" ||
+    normalized === "catalogue-page" ||
+    normalized === "item-day" ||
+    normalized === "item-uv" ||
+    normalized === "item-bottom"
+  ) {
+    return normalized;
+  }
+  if (folder.includes("catalogue") || folder.includes("katalog")) {
+    return folder.includes("page") || folder.includes("stran") ? "catalogue-page" : "catalogue-cover";
+  }
+  return "generic";
+};
+
+const buildObjectKey = (formData: FormData, ext: string): string => {
+  const stamp = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const rawFolder = String(formData.get("folder") || "");
+  const folder = sanitizeFolder(rawFolder);
+  const kind = resolveKind(String(formData.get("kind") || ""), folder);
+
+  const series = slugPart(formData.get("series") || formData.get("group"), "ostatne");
+  const catalogueSlug = slugPart(
+    formData.get("catalogueSlug") || formData.get("catalogue_slug") || formData.get("catalogue"),
+    "katalog"
+  );
+  const itemSlug = slugPart(
+    formData.get("itemSlug") || formData.get("item_slug") || formData.get("itemId") || formData.get("item_id"),
+    "predmet"
+  );
+  const pageNumber = slugPart(
+    formData.get("pageNumber") || formData.get("page_number") || formData.get("page"),
+    "1"
+  );
+
+  if (kind === "catalogue-cover") {
+    return `catalogues/${series}/${catalogueSlug}/cover-${stamp}.${ext}`;
+  }
+
+  if (kind === "catalogue-page") {
+    return `catalogues/${series}/${catalogueSlug}/pages/strana-${pageNumber}-${stamp}.${ext}`;
+  }
+
+  if (kind === "item-day" || kind === "item-uv" || kind === "item-bottom") {
+    const slot = kind === "item-uv" ? "uv" : kind === "item-bottom" ? "bottom" : "day";
+    return `items/${series}/${itemSlug}/${slot}-${stamp}.${ext}`;
+  }
+
+  const baseName = slugPart(formData.get("filePrefix") || formData.get("variant"), "img");
+  return `${folder}/${baseName}-${stamp}.${ext}`;
 };
 
 const isValidBearerToken = (authHeader: string, secret: string): boolean => {
@@ -109,8 +181,7 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  const folder = sanitizeFolder(String(formData.get("folder") || "items"));
-  const key = `${folder}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const key = buildObjectKey(formData, ext);
   const body = new Uint8Array(await file.arrayBuffer());
   const contentType = file.type || `image/${ext === "jpg" ? "jpeg" : ext}`;
 

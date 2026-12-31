@@ -7,6 +7,14 @@ export const prerender = true;
 export async function getStaticPaths() {
   const cleanStr = (val: any) => String(val ?? '').trim();
 
+  const slugify = (str: string) =>
+    String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
   const pickNoteObj = (raw: any) => {
     if (!raw) return { sk: '', en: '', cs: '' };
     if (typeof raw === 'string') {
@@ -27,7 +35,26 @@ export async function getStaticPaths() {
     return uv;
   };
 
-  const { items, catalogues, pages, pageItems, variants } = await loadAllGlassData();
+  const { items, designers, catalogues, pages, pageItems, variants } = await loadAllGlassData();
+
+  const designerByKey = new Map<string, { slug: string; name: string; portrait: string }>();
+  for (const d of designers || []) {
+    const dId = cleanStr(d?.id);
+    const dName = cleanStr(d?.name || d?.title);
+    const dSlug = cleanStr(d?.slug || dId || slugify(dName));
+    if (!dSlug) continue;
+
+    const entry = {
+      slug: dSlug,
+      name: dName,
+      portrait: cleanStr(d?.portrait_url || d?.image_url),
+    };
+
+    for (const k of [dId, dSlug, slugify(dName)].filter(Boolean)) {
+      const key = k.toLowerCase();
+      if (!designerByKey.has(key)) designerByKey.set(key, entry);
+    }
+  }
 
   const catalogueById = new Map((catalogues || []).map((c: any) => [String(c.id), c]));
   const pageById = new Map((pages || []).map((p: any) => [String(p.id), p]));
@@ -154,6 +181,17 @@ export async function getStaticPaths() {
       ? (seriesSiblingsMap.get(key) || []).slice().sort(compareStableItems)
       : [];
 
+    const rawAuthor = cleanStr(item.author || item.designer_name);
+    const candidates = [
+      cleanStr(item.designer_id),
+      cleanStr(item.designer_slug),
+      slugify(rawAuthor),
+    ]
+      .map((k) => k.toLowerCase())
+      .filter(Boolean);
+
+    const matchedDesigner = candidates.map((k) => designerByKey.get(k)).find(Boolean) || null;
+
     return {
       params: { slug: String(item.id) },
       props: {
@@ -163,14 +201,27 @@ export async function getStaticPaths() {
         variantCards,
         seriesItems,
         catalogueLinks: linksByItemId.get(String(item.id)) || [],
+        designerLink: matchedDesigner,
       },
     };
   });
 }
 
-const { item, itemNotes, itemUvImage = '', variantCards, seriesItems, catalogueLinks } = Astro.props;
+const {
+  item,
+  itemNotes,
+  itemUvImage = '',
+  variantCards,
+  seriesItems,
+  catalogueLinks,
+  designerLink = null,
+} = Astro.props;
+
 const modelLabel = item.model_code || item.id || '—';
-const title = `${[item.author, item.model_code ? `vzor ${item.model_code}` : '', item.glassworks].filter(Boolean).join(' – ')} | Glass Atlas`;
+const displayAuthor = designerLink?.name || item.author || 'Neznámy autor';
+const authorHref = designerLink?.slug ? `/dizajneri/${designerLink.slug}/` : '';
+const canonicalUrl = `https://glassatlas.eu/sklo/${item.id}/`;
+const title = `${[displayAuthor, item.model_code ? `vzor ${item.model_code}` : '', item.glassworks].filter(Boolean).join(' – ')} | Glass Atlas`;
 
 const firstCard = variantCards[0] || {};
 const initialNotes = {
@@ -179,7 +230,7 @@ const initialNotes = {
   cs: String(firstCard.noteCs || '').trim() || itemNotes.cs,
 };
 const initialNote = initialNotes.sk || initialNotes.en || initialNotes.cs;
-const desc = (initialNote || `${item.author} – ${item.glassworks || ''} ${item.model_code || ''}`).slice(0, 155);
+const desc = (initialNote || `${displayAuthor} – ${item.glassworks || ''} ${item.model_code || ''}`).slice(0, 155);
 
 const cleanDims =
   item.dimensions &&
@@ -197,7 +248,24 @@ const getSiblingHeightLabel = (sib: any) => {
 const showUvSwitchInitially = Boolean(itemUvImage);
 ---
 
-<Layout title={title} description={desc} ogImage={item.image}>
+<Layout title={title} description={desc} canonical={canonicalUrl} ogImage={item.image}>
+  <script
+    type="application/ld+json"
+    set:html={JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'CreativeWork',
+      name: item.model_code ? `Vzor ${item.model_code}` : displayAuthor,
+      url: canonicalUrl,
+      ...(item.image ? { image: item.image } : {}),
+      ...(desc ? { description: desc } : {}),
+      creator: {
+        '@type': 'Person',
+        name: displayAuthor,
+        ...(authorHref ? { url: `https://glassatlas.eu${authorHref}` } : {}),
+      },
+    })}
+  />
+
   <section class="fade-in pt-1 pb-8">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- ĽAVÝ STĹPEC: SPÄŤ + METADÁTA + SKENY + STATICKÁ MRIEŽKA SÉRIE -->
@@ -212,9 +280,33 @@ const showUvSwitchInitially = Boolean(itemUvImage);
           </a>
         </div>
 
-        <div class="space-y-0.5">
+        <div class="space-y-1.5">
           <p class="text-gold font-semibold text-xs uppercase tracking-wider">{item.glassworks}</p>
-          <h1 class="font-display text-3xl sm:text-4xl text-gold leading-tight">{item.author}</h1>
+
+          {authorHref ? (
+            <a
+              href={authorHref}
+              class="group inline-flex items-center gap-3 rounded-2xl pr-3 py-1 -ml-1 hover:bg-forest-light/55 transition"
+              title={`Otvoriť profil dizajnéra: ${displayAuthor}`}
+            >
+              {designerLink?.portrait && (
+                <img
+                  src={designerLink.portrait}
+                  alt={displayAuthor}
+                  class="w-10 h-10 rounded-xl object-cover border border-gold/40 shrink-0"
+                  loading="lazy"
+                />
+              )}
+              <span class="font-display text-3xl sm:text-4xl text-gold group-hover:text-gold-hover leading-tight underline decoration-gold/35 underline-offset-4 group-hover:decoration-gold transition">
+                {displayAuthor}
+              </span>
+              <span class="text-xs text-cream/65 group-hover:text-gold font-medium shrink-0">
+                <span data-i18n="profileLabel">Profil</span> &rarr;
+              </span>
+            </a>
+          ) : (
+            <h1 class="font-display text-3xl sm:text-4xl text-gold leading-tight">{displayAuthor}</h1>
+          )}
         </div>
 
         <div class="text-sm text-cream/90 space-y-1">
@@ -233,7 +325,11 @@ const showUvSwitchInitially = Boolean(itemUvImage);
               <strong id="detail-height">{item.height_cm ? `${item.height_cm} cm` : ''}</strong>
             </span>
           </p>
-          <p id="detail-dimensions" class={`text-xs text-cream/75 ${cleanDims ? '' : 'hidden'}`}>
+          <p
+            id="detail-dimensions"
+            data-raw-dims={cleanDims}
+            class={`text-xs text-cream/75 ${cleanDims ? '' : 'hidden'}`}
+          >
             {cleanDims}
           </p>
         </div>
@@ -303,12 +399,18 @@ const showUvSwitchInitially = Boolean(itemUvImage);
                         loading="lazy"
                       />
                       {isCurrent && (
-                        <span class="absolute top-1.5 left-1.5 text-[9.5px] font-bold uppercase tracking-wide bg-gold text-forest rounded-md px-1.5 py-0.5 shadow">
+                        <span
+                          data-i18n="currentBadge"
+                          class="absolute top-1.5 left-1.5 text-[9.5px] font-bold uppercase tracking-wide bg-gold text-forest rounded-md px-1.5 py-0.5 shadow"
+                        >
                           Aktuálny
                         </span>
                       )}
                       {heightLabel && (
-                        <span class="absolute bottom-1.5 right-1.5 text-[11px] font-bold bg-forest/95 text-gold border border-gold/80 rounded-md px-2 py-0.5 shadow-md">
+                        <span
+                          data-raw-dims={heightLabel}
+                          class="absolute bottom-1.5 right-1.5 text-[11px] font-bold bg-forest/95 text-gold border border-gold/80 rounded-md px-2 py-0.5 shadow-md"
+                        >
                           {heightLabel}
                         </span>
                       )}
@@ -316,11 +418,14 @@ const showUvSwitchInitially = Boolean(itemUvImage);
                     <div class="px-2 py-2 border-t border-forest-hover/70 bg-forest-light/25">
                       <p class="text-[11px] font-semibold text-gold truncate">{sib.author || 'Autor neznámy'}</p>
                       <div class="flex items-center justify-between gap-1 mt-0.5">
-                        <p class="text-[10px] text-cream/80 truncate">
+                        <p
+                          data-series-pattern={sib.model_code || ''}
+                          class="text-[10px] text-cream/80 truncate"
+                        >
                           {sib.model_code ? `Vzor ${sib.model_code}` : sib.glassworks || 'Model'}
                         </p>
                         {heightLabel && (
-                          <span class="text-[10px] font-bold text-cream shrink-0">
+                          <span data-raw-dims={heightLabel} class="text-[10px] font-bold text-cream shrink-0">
                             {heightLabel}
                           </span>
                         )}
@@ -367,7 +472,7 @@ const showUvSwitchInitially = Boolean(itemUvImage);
           <img
             id="detail-main-img"
             src={item.image}
-            alt={`${item.author} – ${item.model_code}`}
+            alt={`${displayAuthor} – ${item.model_code}`}
             class="!max-h-[340px] sm:!max-h-[370px] w-auto max-w-full object-contain rounded-xl shadow-xl transition-opacity duration-200 ease-out opacity-100"
           />
         </div>
@@ -488,6 +593,43 @@ const showUvSwitchInitially = Boolean(itemUvImage);
     noteEl.classList.toggle('hidden', !chosen);
   };
 
+  const applyDetailTranslations = (langOverride?: string) => {
+    const code =
+      langOverride === 'en' || langOverride === 'cs' || langOverride === 'sk'
+        ? langOverride
+        : getCurrentLang();
+
+    const labels: Record<string, Record<'sk' | 'en' | 'cs', string>> = {
+      profileLabel: { sk: 'Profil', en: 'Profile', cs: 'Profil' },
+      currentBadge: { sk: 'Aktuálny', en: 'Current', cs: 'Aktuální' },
+      patternShort: { sk: 'Vzor', en: 'Pattern', cs: 'Vzor' },
+      diameter: { sk: 'Priemer', en: 'Diameter', cs: 'Průměr' },
+      width: { sk: 'Šírka', en: 'Width', cs: 'Šířka' },
+    };
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (key && labels[key]?.[code]) {
+        el.textContent = labels[key][code];
+      }
+    });
+
+    document.querySelectorAll('[data-series-pattern]').forEach((el) => {
+      const num = (el.getAttribute('data-series-pattern') || '').trim();
+      if (num) {
+        el.textContent = `${labels.patternShort[code]} ${num}`;
+      }
+    });
+
+    document.querySelectorAll('[data-raw-dims]').forEach((el) => {
+      const raw = (el.getAttribute('data-raw-dims') || '').trim();
+      if (!raw) return;
+      el.textContent = raw
+        .replace(/^(priemer|průměr|diameter)\s*/i, `${labels.diameter[code]} `)
+        .replace(/^(šírka|šířka|width)\s*/i, `${labels.width[code]} `);
+    });
+  };
+
   const setMainImageSmooth = (nextSrc) => {
     if (!(mainImg instanceof HTMLImageElement) || !nextSrc) return;
     if (mainImg.getAttribute('src') === nextSrc) {
@@ -596,8 +738,10 @@ const showUvSwitchInitially = Boolean(itemUvImage);
         height && rawDims.toLowerCase().replace(/\s+/g, '') === `výška${height.toLowerCase()}cm`;
       if (dimsEl) {
         const nextDims = isDupHeight ? '' : rawDims;
+        dimsEl.setAttribute('data-raw-dims', nextDims);
         dimsEl.textContent = nextDims;
         dimsEl.classList.toggle('hidden', !nextDims);
+        applyDetailTranslations();
       }
 
       if (yearEl && el.dataset.year) yearEl.textContent = el.dataset.year;
@@ -631,12 +775,16 @@ const showUvSwitchInitially = Boolean(itemUvImage);
     });
   });
 
-  window.addEventListener('ga:langchange', () => {
+  window.addEventListener('ga:langchange', (e) => {
+    const customEvent = /** @type {CustomEvent} */ (e);
+    const nextLang = customEvent?.detail?.lang;
+    applyDetailTranslations(nextLang);
     applyNoteForCurrentLang();
     applyColorTranslation();
   });
 
   syncUvToggle();
+  applyDetailTranslations();
   applyNoteForCurrentLang();
   applyColorTranslation();
 </script>

@@ -21,7 +21,7 @@ const normalizeColorGroup = (item: any): string => {
   );
 
   if (!raw) return '';
-  if (raw.includes('smaradg') && (raw.includes('hned') || raw.includes('amber') || raw.includes('jant'))) {
+  if (raw.includes('smaragd') && (raw.includes('hned') || raw.includes('amber') || raw.includes('jant'))) {
     return 'smaragd / hnedá';
   }
   if (raw.includes('multi') || raw.includes('viac') || raw.includes(',')) return 'viacfarebná';
@@ -29,13 +29,15 @@ const normalizeColorGroup = (item: any): string => {
     return 'akvamarín / tyrkysová';
   }
   if (raw.includes('oliv')) return 'olivová';
-  if (raw.includes('smaradg') || raw.includes('zel') || raw.includes('green') || raw.includes('uran')) {
+  if (raw.includes('smaragd') || raw.includes('emerald')) return 'smaragdová';
+  if (raw.includes('zel') || raw.includes('green') || raw.includes('uran')) {
     return 'zelená';
   }
   if (raw.includes('modr') || raw.includes('kobalt') || raw.includes('blue')) return 'modrá';
   if (raw.includes('hned') || raw.includes('jant') || raw.includes('amber') || raw.includes('brown')) {
     return 'hnedá / jantárová';
   }
+  if (raw.includes('ruz') || raw.includes('pink') || raw.includes('rose')) return 'ružová';
   if (raw.includes('zlt') || raw.includes('yellow')) return 'žltá';
   if (raw.includes('cerv') || raw.includes('rub') || raw.includes('red')) return 'červená / rubínová';
   if (
@@ -59,7 +61,7 @@ const normalizeColorGroup = (item: any): string => {
 const getColorSwatch = (color: string): string => {
   const c = stripDiacritics(color);
 
-  if (c.includes('smaradg') && c.includes('hned')) {
+  if (c.includes('smaragd') && c.includes('hned')) {
     return 'linear-gradient(135deg, #0f9d58 0%, #0f9d58 50%, #7c4a2d 50%, #7c4a2d 100%)';
   }
   if (c.includes('viacfarebn')) {
@@ -67,10 +69,11 @@ const getColorSwatch = (color: string): string => {
   }
   if (c.includes('akvamarin') || c.includes('tyrkys')) return '#2dd4bf';
   if (c.includes('oliv')) return '#6b7b3c';
-  if (c.includes('smaradg')) return '#0f9d58';
+  if (c.includes('smaragd')) return '#0f9d58';
   if (c.includes('zelen')) return '#3f9c35';
   if (c.includes('modr')) return '#2563eb';
   if (c.includes('hned')) return '#7c4a2d';
+  if (c.includes('ruz') || c.includes('pink')) return '#ec4899';
   if (c.includes('jant') || c.includes('zlt')) return '#d97706';
   if (c.includes('cerv') || c.includes('rub')) return '#b91c1c';
   if (c.includes('dym') || c.includes('siv')) return '#64748b';
@@ -201,7 +204,7 @@ const fallbackSvg =
           aria-controls="advanced-panel"
           class="inline-flex items-center gap-2 bg-forest hover:bg-forest-hover border border-gold/45 text-cream rounded-xl px-3.5 py-1.5 text-sm font-semibold transition cursor-pointer"
         >
-          <span>Rozšírené</span>
+          <span data-cat-i18n="advanced">Rozšírené</span>
           <span
             id="advanced-badge"
             class="hidden text-[11px] bg-gold text-forest font-bold rounded-full px-1.5 py-0.2"
@@ -213,7 +216,7 @@ const fallbackSvg =
           id="quick-gw"
           class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         >
-          <option value="">Všetky sklárne</option>
+          <option value="" data-cat-option="allGw">Všetky sklárne</option>
           {glassworksList.map(([gw, count]) => (
             <option value={gw}>{gw} ({count})</option>
           ))}
@@ -223,7 +226,7 @@ const fallbackSvg =
           id="quick-author"
           class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         >
-          <option value="">Všetci autori</option>
+          <option value="" data-cat-option="allAuthors">Všetci autori</option>
           {authorList.map(([author, count]) => (
             <option value={author}>{author} ({count})</option>
           ))}
@@ -233,31 +236,32 @@ const fallbackSvg =
           id="quick-decade"
           class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         >
-          <option value="">Obdobie</option>
-          <option value="1950">50. roky</option>
-          <option value="1960">60. roky</option>
-          <option value="1970">70. roky</option>
-          <option value="1980">80. roky</option>
+          <option value="" data-cat-option="period">Obdobie</option>
+          <option value="1950" data-cat-option="decade1950">50. roky</option>
+          <option value="1960" data-cat-option="decade1960">60. roky</option>
+          <option value="1970" data-cat-option="decade1970">70. roky</option>
+          <option value="1980" data-cat-option="decade1980">80. roky</option>
         </select>
 
         <select
           id="quick-color"
           class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         >
-          <option value="">Farba</option>
+          <option value="" data-cat-option="color">Farba</option>
           {colorList.map(([color]) => (
-            <option value={color}>{color}</option>
+            <option value={color} data-color-name={color}>{color}</option>
           ))}
         </select>
 
         <label class="inline-flex items-center gap-2 text-sm text-cream/85 cursor-pointer select-none px-1.5">
           <input id="filter-uv" type="checkbox" class="accent-gold rounded" />
-          <span>Len UV</span>
+          <span data-cat-i18n="onlyUv">Len UV</span>
         </label>
 
         <button
           id="filter-reset"
           type="button"
+          data-cat-i18n="reset"
           class="hidden text-xs text-cream/70 hover:text-gold underline underline-offset-4 cursor-pointer px-1"
         >
           Reset
@@ -270,13 +274,13 @@ const fallbackSvg =
           id="filter-sort"
           class="bg-forest border border-forest-hover text-cream rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         >
-          <option value="series">Zoradiť: séria (spolu)</option>
-          <option value="default">Zoradiť: predvolené</option>
-          <option value="author-asc">Autor (A–Z)</option>
-          <option value="year-desc">Rok (najnovšie)</option>
-          <option value="year-asc">Rok (najstaršie)</option>
-          <option value="height-desc">Výška (najvyššie)</option>
-          <option value="height-asc">Výška (najnižšie)</option>
+          <option value="series" data-cat-option="sortSeries">Zoradiť: séria (spolu)</option>
+          <option value="default" data-cat-option="sortDefault">Zoradiť: predvolené</option>
+          <option value="author-asc" data-cat-option="sortAuthor">Autor (A–Z)</option>
+          <option value="year-desc" data-cat-option="sortYearDesc">Rok (najnovšie)</option>
+          <option value="year-asc" data-cat-option="sortYearAsc">Rok (najstaršie)</option>
+          <option value="height-desc" data-cat-option="sortHeightDesc">Výška (najvyššie)</option>
+          <option value="height-asc" data-cat-option="sortHeightAsc">Výška (najnižšie)</option>
         </select>
       </div>
     </div>
@@ -291,13 +295,14 @@ const fallbackSvg =
       <!-- AUTORI -->
       <div class="min-w-0 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs uppercase tracking-wider text-gold font-semibold">Autori</span>
+          <span data-cat-i18n="authors" class="text-xs uppercase tracking-wider text-gold font-semibold">Autori</span>
           <span class="text-[11px] text-cream/45">{authorList.length}</span>
         </div>
         <input
           id="author-filter-search"
           type="search"
           placeholder="Hľadať autora..."
+          data-cat-placeholder="searchAuthor"
           class="w-full bg-forest border border-forest-hover/80 text-cream placeholder:text-cream/40 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         />
         <div class="max-h-52 overflow-y-auto overscroll-contain space-y-0.5 pr-1">
@@ -318,7 +323,7 @@ const fallbackSvg =
       <!-- SKLÁRNE -->
       <div class="min-w-0 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs uppercase tracking-wider text-gold font-semibold">Sklárne</span>
+          <span data-cat-i18n="glassworks" class="text-xs uppercase tracking-wider text-gold font-semibold">Sklárne</span>
           <span class="text-[11px] text-cream/45">{glassworksList.length}</span>
         </div>
         <div class="max-h-60 overflow-y-auto overscroll-contain space-y-0.5 pr-1">
@@ -338,7 +343,7 @@ const fallbackSvg =
       <!-- FARBY S PALETOU -->
       <div class="min-w-0 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs uppercase tracking-wider text-gold font-semibold">Farba skla</span>
+          <span data-cat-i18n="glassColor" class="text-xs uppercase tracking-wider text-gold font-semibold">Farba skla</span>
           <span class="text-[11px] text-cream/45">{colorList.length}</span>
         </div>
         {colorList.length ? (
@@ -354,21 +359,21 @@ const fallbackSvg =
                     class="w-3 h-3 rounded-full shrink-0 border border-cream/35"
                     style={`background: ${getColorSwatch(color)};`}
                   ></span>
-                  <span class="truncate capitalize">{color}</span>
+                  <span data-color-name={color} class="truncate capitalize">{color}</span>
                 </span>
                 <span class="text-[10px] text-cream/45 shrink-0">{count}</span>
               </button>
             ))}
           </div>
         ) : (
-          <p class="text-xs text-cream/45">V dátach zatiaľ chýba atribút farby.</p>
+          <p data-cat-i18n="missingColor" class="text-xs text-cream/45">V dátach zatiaľ chýba atribút farby.</p>
         )}
       </div>
 
       <!-- ROK VÝROBY & VÝŠKA -->
       <div class="min-w-0 space-y-4">
         <div class="space-y-2">
-          <span class="block text-xs uppercase tracking-wider text-gold font-semibold">Rok výroby</span>
+          <span data-cat-i18n="yearOfProduction" class="block text-xs uppercase tracking-wider text-gold font-semibold">Rok výroby</span>
           <div class="grid grid-cols-2 gap-2">
             <input
               id="filter-year-min"
@@ -376,6 +381,8 @@ const fallbackSvg =
               min={minYear}
               max={maxYear}
               placeholder={`Od ${minYear}`}
+              data-cat-placeholder-prefix="fromYear"
+              data-cat-year-val={minYear}
               class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
             />
             <input
@@ -384,6 +391,8 @@ const fallbackSvg =
               min={minYear}
               max={maxYear}
               placeholder={`Do ${maxYear}`}
+              data-cat-placeholder-prefix="toYear"
+              data-cat-year-val={maxYear}
               class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
             />
           </div>
@@ -401,7 +410,7 @@ const fallbackSvg =
         </div>
 
         <div class="space-y-2">
-          <span class="block text-xs uppercase tracking-wider text-gold font-semibold">Výška (cm)</span>
+          <span data-cat-i18n="heightCm" class="block text-xs uppercase tracking-wider text-gold font-semibold">Výška (cm)</span>
           <div class="grid grid-cols-2 gap-2">
             <input
               id="filter-height-min"
@@ -409,6 +418,7 @@ const fallbackSvg =
               min={minHeight}
               max={maxHeight}
               placeholder="Od cm"
+              data-cat-placeholder="fromCm"
               class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
             />
             <input
@@ -417,6 +427,7 @@ const fallbackSvg =
               min={minHeight}
               max={maxHeight}
               placeholder="Do cm"
+              data-cat-placeholder="toCm"
               class="bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-1.5 text-xs"
             />
           </div>
@@ -430,28 +441,29 @@ const fallbackSvg =
 
       <!-- ŠPECIALIZOVANÉ FILTRE -->
       <div class="min-w-0 space-y-3">
-        <span class="block text-xs uppercase tracking-wider text-gold font-semibold">Špecializované</span>
+        <span data-cat-i18n="specialized" class="block text-xs uppercase tracking-wider text-gold font-semibold">Špecializované</span>
         <input
           id="filter-code"
           type="search"
           placeholder="Číslo vzoru (napr. 54188)..."
+          data-cat-placeholder="patternCode"
           class="w-full bg-forest border border-forest-hover/80 text-cream placeholder:text-cream/40 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-gold/70"
         />
         <select
           id="filter-photo"
           class="w-full bg-forest border border-forest-hover/80 text-cream rounded-lg px-2.5 py-2 text-xs"
         >
-          <option value="all">Fotky: všetky</option>
-          <option value="with">Len s fotkou</option>
-          <option value="missing">Len chýbajúca fotka</option>
+          <option value="all" data-cat-option="photosAll">Fotky: všetky</option>
+          <option value="with" data-cat-option="photosWith">Len s fotkou</option>
+          <option value="missing" data-cat-option="photosMissing">Len chýbajúca fotka</option>
         </select>
         <label class="flex items-center gap-2 text-xs text-cream/85 cursor-pointer select-none">
           <input id="filter-has-year" type="checkbox" class="accent-gold rounded" />
-          <span>Len s uvedeným rokom</span>
+          <span data-cat-i18n="onlyWithYear">Len s uvedeným rokom</span>
         </label>
         <label class="flex items-center gap-2 text-xs text-cream/85 cursor-pointer select-none">
           <input id="filter-has-height" type="checkbox" class="accent-gold rounded" />
-          <span>Len s uvedenou výškou</span>
+          <span data-cat-i18n="onlyWithHeight">Len s uvedenou výškou</span>
         </label>
       </div>
     </div>
@@ -513,7 +525,11 @@ const fallbackSvg =
                   <span data-i18n="patternPrefix">Vzor</span>: {item.model_code || '—'}
                 </p>
                 {showSeriesBadge && (
-                  <span class="inline-block mt-1.5 text-[10px] px-2 py-0.5 rounded-full bg-forest border border-gold/35 text-gold/95 truncate max-w-full">
+                  <span
+                    data-series-label={seriesMeta.label}
+                    data-series-size-label={String(seriesSize)}
+                    class="inline-block mt-1.5 text-[10px] px-2 py-0.5 rounded-full bg-forest border border-gold/35 text-gold/95 truncate max-w-full"
+                  >
                     Séria: {seriesMeta.label} ({seriesSize})
                   </span>
                 )}
@@ -572,6 +588,271 @@ const fallbackSvg =
   const colorButtons = Array.from(document.querySelectorAll('[data-color-option]'));
   const decadeButtons = Array.from(document.querySelectorAll('[data-decade]'));
   const heightPresetButtons = Array.from(document.querySelectorAll('[data-height-preset]'));
+
+  const CAT_DICT = {
+    sk: {
+      advanced: 'Rozšírené',
+      allGw: 'Všetky sklárne',
+      allAuthors: 'Všetci autori',
+      period: 'Obdobie',
+      decade1950: '50. roky',
+      decade1960: '60. roky',
+      decade1970: '70. roky',
+      decade1980: '80. roky',
+      color: 'Farba',
+      onlyUv: 'Len UV',
+      reset: 'Reset',
+      sortSeries: 'Zoradiť: séria (spolu)',
+      sortDefault: 'Zoradiť: predvolené',
+      sortAuthor: 'Autor (A–Z)',
+      sortYearDesc: 'Rok (najnovšie)',
+      sortYearAsc: 'Rok (najstaršie)',
+      sortHeightDesc: 'Výška (najvyššie)',
+      sortHeightAsc: 'Výška (najnižšie)',
+      authors: 'Autori',
+      searchAuthor: 'Hľadať autora...',
+      glassworks: 'Sklárne',
+      glassColor: 'Farba skla',
+      missingColor: 'V dátach zatiaľ chýba atribút farby.',
+      yearOfProduction: 'Rok výroby',
+      fromYear: (y) => `Od ${y}`,
+      toYear: (y) => `Do ${y}`,
+      heightCm: 'Výška (cm)',
+      fromCm: 'Od cm',
+      toCm: 'Do cm',
+      specialized: 'Špecializované',
+      patternCode: 'Číslo vzoru (napr. 54188)...',
+      photosAll: 'Fotky: všetky',
+      photosWith: 'Len s fotkou',
+      photosMissing: 'Len chýbajúca fotka',
+      onlyWithYear: 'Len s uvedeným rokom',
+      onlyWithHeight: 'Len s uvedenou výškou',
+      seriesPrefix: 'Séria',
+      colorChip: 'Farba',
+      patternChip: 'Vzor',
+      noMatches: 'Žiadne zhody',
+      countText: (shown, total, p, totalPages) =>
+        `Zobrazené ${shown} z ${total} (strana ${p}/${totalPages})`,
+      prevPage: '← Predchádzajúca',
+      nextPage: 'Ďalšia →',
+      colors: {
+        'smaragdova': 'Smaragdová',
+        'smaragd / hneda': 'Smaragd / hnedá',
+        'viacfarebna': 'Viacfarebná',
+        'akvamarin / tyrkysova': 'Akvamarín / tyrkysová',
+        'olivova': 'Olivová',
+        'zelena': 'Zelená',
+        'modra': 'Modrá',
+        'hneda / jantarova': 'Hnedá / jantárová',
+        'ruzova': 'Ružová',
+        'zlta': 'Žltá',
+        'cervena / rubinova': 'Červená / rubínová',
+        'dymova / siva': 'Dymová / sivá',
+        'cierna': 'Čierna',
+        'cira / biela': 'Číra / biela',
+        'fialova': 'Fialová',
+      },
+    },
+    en: {
+      advanced: 'Advanced',
+      allGw: 'All glassworks',
+      allAuthors: 'All designers',
+      period: 'Period',
+      decade1950: '1950s',
+      decade1960: '1960s',
+      decade1970: '1970s',
+      decade1980: '1980s',
+      color: 'Color',
+      onlyUv: 'UV only',
+      reset: 'Reset',
+      sortSeries: 'Sort: series (together)',
+      sortDefault: 'Sort: default',
+      sortAuthor: 'Designer (A–Z)',
+      sortYearDesc: 'Year (newest)',
+      sortYearAsc: 'Year (oldest)',
+      sortHeightDesc: 'Height (tallest)',
+      sortHeightAsc: 'Height (shortest)',
+      authors: 'Designers',
+      searchAuthor: 'Search designer...',
+      glassworks: 'Glassworks',
+      glassColor: 'Glass color',
+      missingColor: 'Color attribute is missing in data.',
+      yearOfProduction: 'Year of production',
+      fromYear: (y) => `From ${y}`,
+      toYear: (y) => `To ${y}`,
+      heightCm: 'Height (cm)',
+      fromCm: 'Min cm',
+      toCm: 'Max cm',
+      specialized: 'Specialized',
+      patternCode: 'Pattern number (e.g. 54188)...',
+      photosAll: 'Photos: all',
+      photosWith: 'With photo only',
+      photosMissing: 'Missing photo only',
+      onlyWithYear: 'With year only',
+      onlyWithHeight: 'With height only',
+      seriesPrefix: 'Series',
+      colorChip: 'Color',
+      patternChip: 'Pattern',
+      noMatches: 'No matches',
+      countText: (shown, total, p, totalPages) =>
+        `Showing ${shown} of ${total} (page ${p}/${totalPages})`,
+      prevPage: '← Previous',
+      nextPage: 'Next →',
+      colors: {
+        'smaragdova': 'Emerald',
+        'smaragd / hneda': 'Emerald / Brown',
+        'viacfarebna': 'Multicolor',
+        'akvamarin / tyrkysova': 'Aquamarine / Turquoise',
+        'olivova': 'Olive',
+        'zelena': 'Green',
+        'modra': 'Blue',
+        'hneda / jantarova': 'Brown / Amber',
+        'ruzova': 'Pink',
+        'zlta': 'Yellow',
+        'cervena / rubinova': 'Red / Ruby',
+        'dymova / siva': 'Smoky / Grey',
+        'cierna': 'Black',
+        'cira / biela': 'Clear / White',
+        'fialova': 'Violet',
+      },
+    },
+    cs: {
+      advanced: 'Rozšířené',
+      allGw: 'Všechny sklárny',
+      allAuthors: 'Všichni autoři',
+      period: 'Období',
+      decade1950: '50. léta',
+      decade1960: '60. léta',
+      decade1970: '70. léta',
+      decade1980: '80. léta',
+      color: 'Barva',
+      onlyUv: 'Pouze UV',
+      reset: 'Reset',
+      sortSeries: 'Řadit: série (spolu)',
+      sortDefault: 'Řadit: výchozí',
+      sortAuthor: 'Autor (A–Z)',
+      sortYearDesc: 'Rok (nejnovější)',
+      sortYearAsc: 'Rok (nejstarší)',
+      sortHeightDesc: 'Výška (nejvyšší)',
+      sortHeightAsc: 'Výška (nejnižší)',
+      authors: 'Autoři',
+      searchAuthor: 'Hledat autora...',
+      glassworks: 'Sklárny',
+      glassColor: 'Barva skla',
+      missingColor: 'V datech zatím chybí atribut barvy.',
+      yearOfProduction: 'Rok výroby',
+      fromYear: (y) => `Od ${y}`,
+      toYear: (y) => `Do ${y}`,
+      heightCm: 'Výška (cm)',
+      fromCm: 'Od cm',
+      toCm: 'Do cm',
+      specialized: 'Specializované',
+      patternCode: 'Číslo vzoru (např. 54188)...',
+      photosAll: 'Fotky: všechny',
+      photosWith: 'Pouze s fotkou',
+      photosMissing: 'Pouze chybějící fotka',
+      onlyWithYear: 'Pouze s uvedeným rokem',
+      onlyWithHeight: 'Pouze s uvedenou výškou',
+      seriesPrefix: 'Série',
+      colorChip: 'Barva',
+      patternChip: 'Vzor',
+      noMatches: 'Žádné shody',
+      countText: (shown, total, p, totalPages) =>
+        `Zobrazeno ${shown} z ${total} (strana ${p}/${totalPages})`,
+      prevPage: '← Předchozí',
+      nextPage: 'Další →',
+      colors: {
+        'smaragdova': 'Smaragdová',
+        'smaragd / hneda': 'Smaragd / hnědá',
+        'viacfarebna': 'Vícebarevná',
+        'akvamarin / tyrkysova': 'Akvamarín / tyrkysová',
+        'olivova': 'Olivová',
+        'zelena': 'Zelená',
+        'modra': 'Modrá',
+        'hneda / jantarova': 'Hnědá / jantarová',
+        'ruzova': 'Růžová',
+        'zlta': 'Žlutá',
+        'cervena / rubinova': 'Červená / rubínová',
+        'dymova / siva': 'Kouřová / šedá',
+        'cierna': 'Černá',
+        'cira / biela': 'Čirá / bílá',
+        'fialova': 'Fialová',
+      },
+    },
+  };
+
+  const normalizeKey = (v) =>
+    String(v || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s*\/\s*/g, ' / ')
+      .trim();
+
+  const getLang = () => {
+    try {
+      const saved = (localStorage.getItem('ga_lang') || '').toLowerCase();
+      if (saved === 'en' || saved === 'cs' || saved === 'sk') return saved;
+    } catch {}
+    const htmlLang = (document.documentElement.lang || '').toLowerCase();
+    if (htmlLang.startsWith('en')) return 'en';
+    if (htmlLang.startsWith('cs') || htmlLang.startsWith('cz')) return 'cs';
+    return 'sk';
+  };
+
+  let currentLang = getLang();
+
+  const translateColorLabel = (rawColor, lang) => {
+    if (!rawColor) return '';
+    const norm = normalizeKey(rawColor);
+    const map = CAT_DICT[lang]?.colors || {};
+    const translated = map[norm] || rawColor;
+    return translated.charAt(0).toUpperCase() + translated.slice(1);
+  };
+
+  const applyCatalogLang = (langOverride) => {
+    currentLang =
+      langOverride === 'en' || langOverride === 'cs' || langOverride === 'sk'
+        ? langOverride
+        : getLang();
+    const t = CAT_DICT[currentLang];
+
+    document.querySelectorAll('[data-cat-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-cat-i18n');
+      if (key && typeof t[key] === 'string') el.textContent = t[key];
+    });
+
+    document.querySelectorAll('[data-cat-option]').forEach((el) => {
+      const key = el.getAttribute('data-cat-option');
+      if (key && typeof t[key] === 'string') el.textContent = t[key];
+    });
+
+    document.querySelectorAll('[data-cat-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-cat-placeholder');
+      if (key && typeof t[key] === 'string' && el instanceof HTMLInputElement) {
+        el.placeholder = t[key];
+      }
+    });
+
+    document.querySelectorAll('[data-cat-placeholder-prefix]').forEach((el) => {
+      const key = el.getAttribute('data-cat-placeholder-prefix');
+      const val = el.getAttribute('data-cat-year-val') || '';
+      if (key && typeof t[key] === 'function' && el instanceof HTMLInputElement) {
+        el.placeholder = t[key](val);
+      }
+    });
+
+    document.querySelectorAll('[data-color-name]').forEach((el) => {
+      const raw = el.getAttribute('data-color-name') || '';
+      el.textContent = translateColorLabel(raw, currentLang);
+    });
+
+    document.querySelectorAll('[data-series-label]').forEach((el) => {
+      const label = el.getAttribute('data-series-label') || '';
+      const size = el.getAttribute('data-series-size-label') || '';
+      el.textContent = `${t.seriesPrefix}: ${label} (${size})`;
+    });
+  };
 
   const params = new URLSearchParams(location.search);
   const selectedAuthors = new Set((params.get('authors') || '').split(',').filter(Boolean));
@@ -724,6 +1005,7 @@ const fallbackSvg =
 
   const renderChips = () => {
     if (!chipsEl) return;
+    const t = CAT_DICT[currentLang];
     chipsEl.innerHTML = '';
 
     const pushChip = (label, onRemove) => {
@@ -738,9 +1020,15 @@ const fallbackSvg =
 
     selectedAuthors.forEach((a) => pushChip(a, () => { selectedAuthors.delete(a); page = 1; render(); }));
     selectedGws.forEach((g) => pushChip(g, () => { selectedGws.delete(g); page = 1; render(); }));
-    selectedColors.forEach((c) => pushChip(`Farba: ${c}`, () => { selectedColors.delete(c); page = 1; render(); }));
+    selectedColors.forEach((c) =>
+      pushChip(`${t.colorChip}: ${translateColorLabel(c, currentLang)}`, () => {
+        selectedColors.delete(c);
+        page = 1;
+        render();
+      })
+    );
     if (codeInput instanceof HTMLInputElement && codeInput.value.trim()) {
-      pushChip(`Vzor: ${codeInput.value.trim()}`, () => { codeInput.value = ''; page = 1; render(); });
+      pushChip(`${t.patternChip}: ${codeInput.value.trim()}`, () => { codeInput.value = ''; page = 1; render(); });
     }
     if (uvCheckbox instanceof HTMLInputElement && uvCheckbox.checked) {
       pushChip('UV', () => { uvCheckbox.checked = false; page = 1; render(); });
@@ -771,6 +1059,7 @@ const fallbackSvg =
 
   const renderPager = (totalPages) => {
     if (!pagerEl) return;
+    const t = CAT_DICT[currentLang];
     pagerEl.innerHTML = '';
     if (totalPages <= 1) return;
 
@@ -797,7 +1086,7 @@ const fallbackSvg =
       pagerEl.appendChild(s);
     };
 
-    addBtn('← Predchádzajúca', page - 1, false, page === 1);
+    addBtn(t.prevPage, page - 1, false, page === 1);
     for (let i = 1; i <= totalPages; i++) {
       if (i === 1 || i === totalPages || Math.abs(i - page) <= 1) {
         addBtn(String(i), i, i === page, false);
@@ -807,11 +1096,12 @@ const fallbackSvg =
         addDots();
       }
     }
-    addBtn('Ďalšia →', page + 1, false, page === totalPages);
+    addBtn(t.nextPage, page + 1, false, page === totalPages);
   };
 
   const render = () => {
     if (!grid) return;
+    applyCatalogLang(currentLang);
     syncAdvancedUi();
     syncQuickSelects();
     toggleGroupStyles(authorButtons, selectedAuthors, 'authorOption');
@@ -839,11 +1129,12 @@ const fallbackSvg =
       (/** @type {HTMLElement} */ (el)).style.display = visibleSet.has(el) ? '' : 'none';
     });
 
+    const t = CAT_DICT[currentLang];
     if (countEl) {
       countEl.textContent =
         filtered.length === 0
-          ? 'Žiadne zhody'
-          : `Zobrazené ${visible.length} z ${filtered.length} (strana ${page}/${totalPages})`;
+          ? t.noMatches
+          : t.countText(visible.length, filtered.length, page, totalPages);
     }
 
     renderPager(totalPages);
@@ -950,6 +1241,13 @@ const fallbackSvg =
     if (photoSelect instanceof HTMLSelectElement) photoSelect.value = 'all';
     if (sortSelect instanceof HTMLSelectElement) sortSelect.value = 'series';
     page = 1;
+    render();
+  });
+
+  window.addEventListener('ga:langchange', (e) => {
+    const customEvent = /** @type {CustomEvent} */ (e);
+    currentLang = getLang();
+    applyCatalogLang(customEvent?.detail?.lang || currentLang);
     render();
   });
 

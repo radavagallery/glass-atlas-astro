@@ -76,7 +76,13 @@ export async function getStaticPaths() {
 const { slug } = Astro.params;
 const targetSlug = String(slug || '').trim().toLowerCase();
 
-const { designers = [], glassworks = [], items = [], variants = [] } = await loadAllGlassData();
+const {
+  designers = [],
+  designerBios = [],
+  glassworks = [],
+  items = [],
+  variants = [],
+} = await loadAllGlassData();
 
 const designer = (designers || []).find((d: any) => {
   const dId = String(d?.id || '').trim().toLowerCase();
@@ -98,6 +104,12 @@ const lookupKeys = new Set(
     .map((k) => String(k || '').trim().toLowerCase())
     .filter(Boolean)
 );
+
+const extBio = (designerBios || []).find((b: any) => {
+  const k1 = slugify(String(b?.author_key || ''));
+  const k2 = slugify(String(b?.author_name || ''));
+  return (k1 && lookupKeys.has(k1)) || (k2 && lookupKeys.has(k2));
+});
 
 const glassworkById = new Map((glassworks || []).map((g: any) => [String(g.id), g]));
 
@@ -187,16 +199,22 @@ const decadeRange =
       : `${decades[0]}s–${decades[decades.length - 1]}s`;
 
 const yearsLabel =
-  designer?.birth_year || designer?.death_year
+  String(extBio?.years || designer?.years || '').trim() ||
+  (designer?.birth_year || designer?.death_year
     ? `${designer?.birth_year || '?'}–${designer?.death_year || ''}`
-    : '';
+    : '');
 
 const originMap = getLocalizedMap(designer?.country || designer?.origin || designer?.birthplace);
 const signaturesMap = getLocalizedMap(designer?.marks || designer?.signatures || designer?.mark);
 const techniquesMap = getLocalizedMap(designer?.techniques || designer?.specialty || designer?.style);
-const bioMap = getLocalizedMap(
-  designer?.bio || designer?.biography || designer?.description || designer?.notes
-);
+
+const bioMap: Record<Lang, string> = extBio
+  ? {
+      sk: String(extBio.bio_sk || '').trim(),
+      en: String(extBio.bio_en || extBio.bio_sk || '').trim(),
+      cs: String(extBio.bio_cs || extBio.bio_sk || '').trim(),
+    }
+  : { sk: '', en: '', cs: '' };
 
 const splitParagraphs = (text: string) =>
   text
@@ -364,17 +382,6 @@ const relatedDesigners = (designers || [])
             <h1 class="font-display text-4xl sm:text-5xl text-cream tracking-tight">
               {dName}
             </h1>
-
-            {bioParagraphsSk[0] && (
-              <p
-                class="text-sm text-cream/75 leading-relaxed line-clamp-3"
-                data-lang-sk={bioParagraphsSk[0]}
-                data-lang-en={bioParagraphsEn[0] || bioParagraphsSk[0]}
-                data-lang-cs={bioParagraphsCs[0] || bioParagraphsSk[0]}
-              >
-                {bioParagraphsSk[0]}
-              </p>
-            )}
           </div>
         </div>
 

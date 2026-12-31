@@ -1,0 +1,148 @@
+---
+import Layout from '../../../../../layouts/Layout.astro';
+import { loadAllGlassData, buildCatalogues } from '../../../../../lib/supabase';
+
+export async function getStaticPaths() {
+  const slugifyLocal = (str: string): string =>
+    String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  const getSeriesNameLocal = (cat: any): string => {
+    const raw =
+      cat?.series ||
+      cat?.group_name ||
+      cat?.groupName ||
+      cat?.collection ||
+      cat?.glasswork ||
+      cat?.glassworkName ||
+      '';
+    const trimmed = String(raw).trim();
+    if (trimmed) return trimmed;
+
+    const title = String(cat?.title || '').trim();
+    const match = title.match(/^([A-Za-zÀ-ž-]+(?:\s+[A-Za-zÀ-ž-]+)?)\s+(?:\d{4}|vydanie|katal[oó]g)/i);
+    return match ? match[1].trim() : title || 'Ostatné';
+  };
+
+  const data = await loadAllGlassData();
+  const catalogues = buildCatalogues(data);
+  const seenKeys = new Set<string>();
+
+  return catalogues.map((catalogue: any) => {
+    const seriesName = getSeriesNameLocal(catalogue);
+    const series = slugifyLocal(seriesName) || 'ostatne';
+    const baseSlug = catalogue?.slug || slugifyLocal(catalogue?.title || catalogue?.id || 'katalog');
+    let slug = baseSlug;
+    let counter = 2;
+    while (seenKeys.has(`${series}/${slug}`)) {
+      slug = `${baseSlug}-${counter++}`;
+    }
+    seenKeys.add(`${series}/${slug}`);
+
+    return {
+      params: { series, slug },
+      props: { series, seriesName, catalogue: { ...catalogue, _safeSlug: slug } },
+    };
+  });
+}
+
+const { series, seriesName, catalogue } = Astro.props;
+const pages = Array.isArray(catalogue?.pages) ? catalogue.pages : [];
+const editionLabel = catalogue?.year ? `${seriesName} ${catalogue.year}` : catalogue?.title || '';
+
+const seenPageSlugs = new Map<string, number>();
+const pagesWithSlugs = pages.map((page: any, index: number) => {
+  const pageNum = page?.page_number ?? page?.pageNumber ?? index + 1;
+  const base = `strana-${pageNum}`;
+  const count = (seenPageSlugs.get(base) || 0) + 1;
+  seenPageSlugs.set(base, count);
+  const pageSlug = count === 1 ? base : `${base}-${count}`;
+  return { page, pageNum, pageSlug };
+});
+---
+
+<Layout title={`${editionLabel} – Glass Atlas`}>
+  <section class="fade-in space-y-8">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-cream/60">
+      <a href="/" class="hover:text-gold transition">Domov</a>
+      <span>/</span>
+      <a href="/katalogy/" class="hover:text-gold transition">Dobové katalógy</a>
+      <span>/</span>
+      <a href={`/katalogy/skupina/${series}/`} class="hover:text-gold transition">{seriesName}</a>
+      <span>/</span>
+      <span class="text-gold font-semibold">{editionLabel}</span>
+    </nav>
+
+    <div class="border-b border-forest-light pb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-gold text-xs uppercase tracking-widest font-semibold">{seriesName}</p>
+        <h1 class="font-display text-4xl text-cream mt-1">{editionLabel}</h1>
+      </div>
+      <p class="text-xs text-cream/60">{pagesWithSlugs.length} strán</p>
+    </div>
+
+    {pagesWithSlugs.length === 0 ? (
+      <div class="bg-forest-light/45 border border-forest-hover rounded-2xl p-6 text-sm text-cream/70">
+        Tento katalóg zatiaľ nemá pridané žiadne strany.
+      </div>
+    ) : (
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {pagesWithSlugs.map(({ page, pageNum, pageSlug }) => {
+          const imgUrl = page?.image_url || page?.imageUrl || '';
+          const entries = Array.isArray(page?.items) ? page.items : [];
+          const expectedRaw = Number(page?.expected_items_count ?? page?.expectedItemsCount ?? 0);
+          const withPhotoCount = entries.filter((it: any) =>
+            Boolean(it?.thumbUrl || it?.imageUrl || it?.image_url)
+          ).length;
+          const denom = expectedRaw > 0 ? expectedRaw : entries.length;
+          const isComplete = denom > 0 && withPhotoCount >= denom;
+
+          return (
+            <a
+              href={`/katalogy/skupina/${series}/${catalogue._safeSlug}/${pageSlug}/`}
+              class="group bg-forest-light/65 hover:bg-forest-light border border-forest-hover hover:border-gold/75 rounded-2xl overflow-hidden flex flex-col shadow-md transition"
+            >
+              <div class="aspect-[3/4] bg-forest overflow-hidden border-b border-forest-hover/70 relative">
+                {imgUrl ? (
+                  <img
+                    src={imgUrl}
+                    alt={`${editionLabel} – strana ${pageNum}`}
+                    loading="lazy"
+                    onerror="this.classList.add('hidden'); this.nextElementSibling?.classList.remove('hidden');"
+                    class="w-full h-full object-cover group-hover:scale-105 transition"
+                  />
+                ) : null}
+                <div
+                  class={`${imgUrl ? 'hidden' : 'flex'} w-full h-full items-center justify-center text-xs text-cream/40`}
+                >
+                  Bez skenu strany
+                </div>
+              </div>
+
+              <div class="p-4 flex items-center justify-between gap-2">
+                <h2 class="font-display text-lg text-gold group-hover:text-gold-hover">
+                  Strana {pageNum}
+                </h2>
+                {denom > 0 && (
+                  <span
+                    class={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                      isComplete
+                        ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200'
+                        : 'bg-forest border-gold/50 text-gold'
+                    }`}
+                  >
+                    {withPhotoCount}/{denom} váz
+                  </span>
+                )}
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    )}
+  </section>
+</Layout>
