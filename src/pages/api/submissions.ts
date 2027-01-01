@@ -18,7 +18,7 @@ const LEET_MAP: Record<string, string> = {
   '5': 's',
   '7': 't',
   '@': 'a',
-  '$': 's',
+  $: 's',
 };
 
 const FORBIDDEN_PATTERNS: RegExp[] = [
@@ -73,7 +73,7 @@ function buildCreditText(lang: Lang, rawName: string): string {
   }
   if (lang === 'en') return 'Photo from a visitor · Thank you for contributing to the archive.';
   if (lang === 'cs') return 'Foto od návštěvníka · Děkujeme za doplnění do archivu.';
-  return 'Foto od návštevníka · Ďakujeme za doplnenie do archívívu.';
+  return 'Foto od návštevníka · Ďakujeme za doplnenie do archívu.';
 }
 
 function isValidWebp(bytes: Uint8Array): boolean {
@@ -91,6 +91,36 @@ async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
     .join('');
 }
 
+async function readRuntimeEnv(): Promise<Record<string, any>> {
+  let cfEnv: Record<string, any> = {};
+  try {
+    const cfWorkers = await import('cloudflare:workers');
+    if (cfWorkers?.env && typeof cfWorkers.env === 'object') {
+      cfEnv = cfWorkers.env as Record<string, any>;
+    }
+  } catch {
+    // Mimo Cloudflare Workers runtime
+  }
+
+  const nodeEnv = typeof process !== 'undefined' && process?.env ? process.env : {};
+
+  return {
+    ...nodeEnv,
+    ...(import.meta.env || {}),
+    ...cfEnv,
+  };
+}
+
+function pickString(env: Record<string, any>, ...keys: string[]): string {
+  for (const key of keys) {
+    const val = env[key];
+    if (typeof val === 'string' && val.trim() !== '') {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -98,7 +128,7 @@ function json(body: Record<string, unknown>, status = 200) {
   });
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request }) => {
   try {
     const form = await request.formData();
 
@@ -140,19 +170,33 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return json({ error: 'Only valid WebP images are accepted.' }, 400);
     }
 
-    // 4. Bindings & secrets
-    const env = (locals as any)?.runtime?.env || import.meta.env;
-    const SUPABASE_URL = env.SUPABASE_URL;
-    const SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
+    // 4. Bindings & secrets (Astro 6 / Cloudflare Workers)
+    const env = await readRuntimeEnv();
+    const SUPABASE_URL = pickString(env, 'SUPABASE_URL');
+    const SUPABASE_SERVICE_KEY = pickString(
+      env,
+      'SUPABASE_SERVICE_KEY',
+      'SUPABASE_SERVICE_ROLE_KEY'
+    );
     const R2_QUARANTINE = env.R2_QUARANTINE;
 
-    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !R2_QUARANTINE) {
-      return json({ error: 'Server storage is not configured.' }, 500);
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY || !R2_QUARANTINE || typeof R2_QUARANTINE.put !== 'function') {
+      return json(
+        {
+          error: 'Server storage is not configured.',
+          missing: {
+            SUPABASE_URL: !SUPABASE_URL,
+            SUPABASE_SERVICE_KEY: !SUPABASE_SERVICE_KEY,
+            R2_QUARANTINE: !R2_QUARANTINE,
+          },
+        },
+        500
+      );
     }
 
     const sbHeaders = {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: SUPABASE_SERVICE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
       'Content-Type': 'application/json',
     };
 
@@ -194,29 +238,29 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const targetPath = String(form.get('target_path') || '').trim().slice(0, 300);
     const rawContext = String(form.get('context_json') || '').trim().slice(0, 500);
 
-    // Bezpečný preklad do tvojej existujúcej schémy (review_note drží cestu, ak catalogue_page_id nie je UUID)
     const noteParts: string[] = [];
     if (targetPath) noteParts.push(`path=${targetPath}`);
     if (rawPageId && !UUID_RE.test(rawPageId)) noteParts.push(`legacy_page_id=${rawPageId}`);
     if (rawContext && rawContext !== '{}') noteParts.push(`ctx=${rawContext}`);
     const reviewNote = noteParts.length ? noteParts.join(' | ').slice(0, 1000) : null;
 
+    const heightRaw = form.get('height_cm');
+    const heightNum = heightRaw !== null && String(heightRaw).trim() !== '' ? Number(heightRaw) : null;
+    const slotRaw = form.get('slot_number');
+    const slotNum = slotRaw !== null && String(slotRaw).trim() !== '' ? Number(slotRaw) : null;
+
     const payload = {
       id,
       target_type: targetType,
-      item_id:
-        targetType !== 'general' && UUID_RE.test(rawItemId) ? rawItemId : null,
+      item_id: targetType !== 'general' && UUID_RE.test(rawItemId) ? rawItemId : null,
       catalogue_page_id:
         (targetType === 'missing_slot' || targetType === 'catalogue_page') && UUID_RE.test(rawPageId)
           ? rawPageId
           : null,
-      slot_number:
-        targetType === 'missing_slot' && form.get('slot_number')
-          ? Number(form.get('slot_number'))
-          : null,
+      slot_number: targetType === 'missing_slot' && slotNum !== null && Number.isFinite(slotNum) ? slotNum : null,
       designer_name: designerName,
       color_raw: String(form.get('color_raw') || '').trim().slice(0, 80) || null,
-      height_cm: form.get('height_cm') ? Number(form.get('height_cm')) : null,
+      height_cm: heightNum !== null && Number.isFinite(heightNum) ? heightNum : null,
       uv_reactive:
         form.get('uv_reactive') === 'true'
           ? true
@@ -245,11 +289,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (!insertRes.ok) {
       await R2_QUARANTINE.delete(r2TempKey).catch(() => {});
-      return json({ error: 'Failed to save submission.' }, 500);
+      const dbErr = await insertRes.text().catch(() => '');
+      return json(
+        { error: 'Failed to save submission.', detail: dbErr.slice(0, 250) },
+        500
+      );
     }
 
     return json({ ok: true, id, credit_flagged: credit.flagged }, 201);
-  } catch {
-    return json({ error: 'Unexpected error.' }, 500);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return json({ error: 'Unexpected error.', detail: msg.slice(0, 250) }, 500);
   }
 };
