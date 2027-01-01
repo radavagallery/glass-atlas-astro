@@ -1,0 +1,309 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+export const prerender = false;
+
+let cfEnv: Record<string, any> = {};
+try {
+  const cfWorkers = await import('cloudflare:workers');
+  if (cfWorkers?.env && typeof cfWorkers.env === 'object') {
+    cfEnv = cfWorkers.env as Record<string, any>;
+  }
+} catch {
+  // Lokálny režim mimo Cloudflare Workers runtime
+}
+
+const nodeEnv: Record<string, any> =
+  typeof process !== 'undefined' && process?.env ? process.env : {};
+
+const pickEnv = (...keys: string[]): string => {
+  for (const k of keys) {
+    const v = cfEnv[k] ?? import.meta.env?.[k] ?? nodeEnv[k];
+    if (typeof v === 'string' && v.trim() !== '') {
+      return v.trim();
+    }
+  }
+  return '';
+};
+
+const ADMIN_TOKEN = pickEnv(
+  'SUBMISSIONS_ADMIN_TOKEN',
+  'ADMIN_REVIEW_TOKEN',
+  'ADMIN_PASSWORD'
+);
+const SUPABASE_URL = pickEnv('SUPABASE_URL');
+const SUPABASE_SERVICE_KEY = pickEnv(
+  'SUPABASE_SERVICE_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY'
+);
+
+let loginError = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') || '');
+
+  if (action === 'logout') {
+    Astro.cookies.delete('ga_sub_admin_auth', { path: '/' });
+    return Astro.redirect('/admin/submissions');
+  }
+
+  const pw = String(form.get('password') || '').trim();
+  if (ADMIN_TOKEN && pw === ADMIN_TOKEN) {
+    Astro.cookies.set('ga_sub_admin_auth', pw, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return Astro.redirect('/admin/submissions');
+  } else {
+    loginError = 'Nesprávny token / heslo.';
+  }
+}
+
+const cookieVal = String(Astro.cookies.get('ga_sub_admin_auth')?.value || '').trim();
+const isAuthed = Boolean(ADMIN_TOKEN && cookieVal === ADMIN_TOKEN);
+
+let rows: any[] = [];
+if (isAuthed && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/photo_submissions_admin_view?status=eq.pending&order=created_at.desc`,
+    {
+      headers: {
+        apikey: SUPABASE_SERVICE_KEY,
+        Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+      },
+    }
+  );
+  if (res.ok) {
+    rows = await res.json();
+  }
+}
+
+const extractPathFromNote = (note: string | null | undefined): string => {
+  if (!note) return '';
+  const match = String(note).match(/path=([^|\s]+)/);
+  return match ? match[1] : '';
+};
+---
+
+<Layout title="Admin – Čakajúce fotky | Glass Atlas" hideMyPhoto={true}>
+  <section class="max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-forest-hover pb-4">
+      <div>
+        <p class="text-xs uppercase tracking-widest text-gold font-semibold">Administrácia</p>
+        <h1 class="font-display text-3xl text-cream">Čakajúce fotky v karanténe</h1>
+      </div>
+      {isAuthed && (
+        <form method="POST">
+          <input type="hidden" name="action" value="logout" />
+          <button
+            type="submit"
+            class="px-4 py-1.5 rounded-full text-xs border border-forest-hover text-cream/80 hover:text-gold hover:border-gold/60 transition cursor-pointer"
+          >
+            Odhlásiť sa
+          </button>
+        </form>
+      )}
+    </div>
+
+    {!ADMIN_TOKEN ? (
+      <div class="bg-amber-950/50 border border-amber-400/50 rounded-3xl p-6 text-xs text-amber-200 space-y-1">
+        <p class="font-semibold">Chýba token v prostredí</p>
+        <p>Nastav <code class="text-gold">SUBMISSIONS_ADMIN_TOKEN</code> v <code class="text-gold">.env</code> / <code class="text-gold">.dev.vars</code> alebo na Cloudflare.</p>
+      </div>
+    ) : !isAuthed ? (
+      <form method="POST" class="max-w-sm bg-forest-light/45 border border-forest-hover rounded-3xl p-6 space-y-4">
+        <div class="space-y-1">
+          <label class="block text-xs font-semibold text-gold">Token / heslo do sekcie fotiek</label>
+          <input
+            type="password"
+            name="password"
+            required
+            class="w-full rounded-xl bg-forest border border-forest-hover px-3 py-2 text-sm text-cream focus:outline-none focus:border-gold"
+          />
+        </div>
+        {loginError && <p class="text-xs text-red-300">{loginError}</p>}
+        <button
+          type="submit"
+          class="w-full py-2 rounded-xl text-xs font-semibold bg-gold text-forest hover:bg-gold-hover transition cursor-pointer"
+        >
+          Prihlásiť sa
+        </button>
+      </form>
+    ) : rows.length === 0 ? (
+      <div class="bg-forest-light/35 border border-forest-hover rounded-3xl p-8 text-center text-sm text-cream/70">
+        Žiadne čakajúce fotky. Všetko je vybavené.
+      </div>
+    ) : (
+      <div class="space-y-4" id="submissionsList">
+        <p class="text-xs text-cream/60">Čaká na schválenie: <strong class="text-gold">{rows.length}</strong></p>
+
+        {rows.map((r) => {
+          const notePath = extractPathFromNote(r.review_note);
+          const linkPath = notePath || (r.resolved_target && r.resolved_target.startsWith('/') ? r.resolved_target : '');
+          const imgSrc = r.r2_temp_key ? `/api/admin/submissions/photo?key=${encodeURIComponent(r.r2_temp_key)}` : '';
+
+          return (
+            <article
+              data-sub-card={r.id}
+              class="bg-forest-light/45 border border-forest-hover rounded-3xl p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start"
+            >
+              <div class="md:col-span-4 rounded-2xl overflow-hidden bg-forest border border-forest-hover flex items-center justify-center min-h-[180px]">
+                {imgSrc ? (
+                  <img src={imgSrc} alt="Náhľad z karantény" class="w-full max-h-72 object-contain" loading="lazy" />
+                ) : (
+                  <span class="text-xs text-cream/40">Bez obrázka</span>
+                )}
+              </div>
+
+              <div class="md:col-span-8 space-y-3 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold font-semibold">
+                    {r.target_type}
+                  </span>
+                  {r.same_spot_count > 1 && (
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-950/60 border border-amber-400/50 text-amber-200">
+                      {r.same_spot_count}× na tom istom mieste
+                    </span>
+                  )}
+                  <span class="text-cream/50 ml-auto">{new Date(r.created_at).toLocaleString('sk-SK')}</span>
+                </div>
+
+                {linkPath ? (
+                  <p class="text-sm text-cream">
+                    <span class="text-cream/60">Cesta: </span>
+                    <a href={linkPath} target="_blank" class="text-gold font-semibold hover:underline break-all">
+                      {linkPath} ↗
+                    </a>
+                  </p>
+                ) : (
+                  <p class="text-sm text-cream/70">Cesta: {r.resolved_target || 'general'}</p>
+                )}
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-cream/80 bg-forest/50 rounded-xl p-3 border border-forest-hover/70">
+                  <div><span class="text-cream/50">Farba:</span> {r.color_raw || '—'}</div>
+                  <div><span class="text-cream/50">Výška:</span> {r.height_cm ? `${r.height_cm} cm` : '—'}</div>
+                  <div><span class="text-cream/50">UV:</span> {r.uv_reactive === true ? 'Áno' : r.uv_reactive === false ? 'Nie' : '—'}</div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div class="space-y-1">
+                    <label class="block text-[11px] text-cream/60">Vlastný kredit (pri schválení s úpravou):</label>
+                    <input
+                      type="text"
+                      data-credit-input={r.id}
+                      value={r.credit_name || ''}
+                      placeholder="napr. Ján Novák"
+                      class="w-full rounded-xl bg-forest border border-forest-hover px-3 py-1.5 text-xs text-cream focus:outline-none focus:border-gold"
+                    />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-[11px] text-cream/60">Poznámka k rozhodnutiu (voliteľné):</label>
+                    <input
+                      type="text"
+                      data-note-input={r.id}
+                      placeholder="napr. OK / duplikát / rozmazané"
+                      class="w-full rounded-xl bg-forest border border-forest-hover px-3 py-1.5 text-xs text-cream focus:outline-none focus:border-gold"
+                    />
+                  </div>
+                </div>
+
+                {r.review_note && (
+                  <p class="text-[11px] text-cream/50 break-all">Uložený kontext: {r.review_note}</p>
+                )}
+
+                <div class="flex flex-wrap items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    data-action="approve"
+                    data-id={r.id}
+                    class="review-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer"
+                  >
+                    ✓ Schváliť
+                  </button>
+                  <button
+                    type="button"
+                    data-action="approve_custom_credit"
+                    data-id={r.id}
+                    class="review-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-gold text-forest hover:bg-gold-hover transition cursor-pointer"
+                  >
+                    Schváliť s kreditom
+                  </button>
+                  <button
+                    type="button"
+                    data-action="approve_anon"
+                    data-id={r.id}
+                    class="review-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-forest hover:bg-forest-hover border border-forest-hover text-cream transition cursor-pointer"
+                  >
+                    Schváliť anonymne
+                  </button>
+                  <button
+                    type="button"
+                    data-action="reject"
+                    data-id={r.id}
+                    class="review-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-900/80 hover:bg-red-800 border border-red-500/40 text-red-100 transition cursor-pointer"
+                  >
+                    ✕ Zamietnuť
+                  </button>
+                  <span data-status={r.id} class="text-xs text-cream/70"></span>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    )}
+  </section>
+
+  <script is:inline>
+    (() => {
+      document.querySelectorAll('.review-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          const action = btn.getAttribute('data-action');
+          const card = document.querySelector(`[data-sub-card="${id}"]`);
+          const creditInput = document.querySelector(`[data-credit-input="${id}"]`);
+          const noteInput = document.querySelector(`[data-note-input="${id}"]`);
+          const statusEl = document.querySelector(`[data-status="${id}"]`);
+
+          if (statusEl) statusEl.textContent = 'Ukladám…';
+          card?.querySelectorAll('.review-btn').forEach((b) => (b.disabled = true));
+
+          try {
+            const res = await fetch('/api/admin/submissions/review', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id,
+                action,
+                custom_credit: creditInput ? creditInput.value : '',
+                review_note: noteInput ? noteInput.value : '',
+              }),
+            });
+
+            if (!res.ok) {
+              const errData = await res.json().catch(() => ({}));
+              if (statusEl) statusEl.textContent = errData?.error || 'Chyba pri ukladaní.';
+              card?.querySelectorAll('.review-btn').forEach((b) => (b.disabled = false));
+              return;
+            }
+
+            if (card) {
+              card.style.opacity = '0.4';
+              card.style.pointerEvents = 'none';
+              if (statusEl) {
+                statusEl.textContent = action === 'reject' ? 'Zamietnuté ✓' : 'Schválené ✓';
+              }
+              setTimeout(() => card.remove(), 600);
+            }
+          } catch {
+            if (statusEl) statusEl.textContent = 'Sieťová chyba.';
+            card?.querySelectorAll('.review-btn').forEach((b) => (b.disabled = false));
+          }
+        });
+      });
+    })();
+  </script>
+</Layout>
