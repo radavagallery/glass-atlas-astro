@@ -66,19 +66,27 @@ const cookieVal = String(Astro.cookies.get('ga_sub_admin_auth')?.value || '').tr
 const isAuthed = Boolean(ADMIN_TOKEN && cookieVal === ADMIN_TOKEN);
 
 let rows: any[] = [];
+let fetchError = '';
+
 if (isAuthed && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
-  const res = await fetch(
+  const headers = {
+    apikey: SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+  };
+
+  const viewRes = await fetch(
     `${SUPABASE_URL}/rest/v1/photo_submissions_admin_view?status=eq.pending&order=created_at.desc`,
-    {
-      headers: {
-        apikey: SUPABASE_SERVICE_KEY,
-        Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
-      },
-    }
+    { headers }
   );
-  if (res.ok) {
-    rows = await res.json();
+
+  if (viewRes.ok) {
+    rows = await viewRes.json();
+  } else {
+    const errText = await viewRes.text().catch(() => '');
+    fetchError = `View error (${viewRes.status}): ${errText.slice(0, 300)}`;
   }
+} else if (isAuthed && (!SUPABASE_URL || !SUPABASE_SERVICE_KEY)) {
+  fetchError = 'Chýba SUPABASE_URL alebo SUPABASE_SERVICE_KEY v prostredí.';
 }
 
 const extractPathFromNote = (note: string | null | undefined): string => {
@@ -132,6 +140,11 @@ const extractPathFromNote = (note: string | null | undefined): string => {
           Prihlásiť sa
         </button>
       </form>
+    ) : fetchError ? (
+      <div class="bg-red-950/50 border border-red-400/50 rounded-3xl p-6 text-xs text-red-200 space-y-1">
+        <p class="font-semibold">Nepodarilo sa načítať karanténu</p>
+        <p class="break-all">{fetchError}</p>
+      </div>
     ) : rows.length === 0 ? (
       <div class="bg-forest-light/35 border border-forest-hover rounded-3xl p-8 text-center text-sm text-cream/70">
         Žiadne čakajúce fotky. Všetko je vybavené.
