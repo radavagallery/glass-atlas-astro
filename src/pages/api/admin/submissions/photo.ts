@@ -14,22 +14,49 @@ type R2BucketLike = {
   get: (key: string) => Promise<R2ObjectLike | null>;
 };
 
-let cfEnv: Record<string, unknown> = {};
-try {
-  const cfWorkers = await import('cloudflare:workers');
-  if (cfWorkers?.env && typeof cfWorkers.env === 'object') {
-    cfEnv = cfWorkers.env as Record<string, unknown>;
+const jsonResponse = (status: number, payload: Record<string, unknown>): Response =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+
+const isSafeKey = (key: string): boolean => {
+  if (!key || key.length > 512) return false;
+  if (key.startsWith('/') || key.includes('..') || key.includes('\\')) return false;
+  return /^pending\/\d{4}-\d{2}\/[a-zA-Z0-9._-]+$/.test(key);
+};
+
+const getRuntimeEnv = async (locals: unknown): Promise<Record<string, unknown>> => {
+  const merged: Record<string, unknown> = {};
+
+  if (typeof process !== 'undefined' && process?.env) {
+    Object.assign(merged, process.env);
   }
-} catch {
-  // Lokálny režim mimo Cloudflare Workers runtime
-}
 
-const nodeEnv: Record<string, unknown> =
-  typeof process !== 'undefined' && process?.env ? process.env : {};
+  const localsEnv = (locals as { runtime?: { env?: Record<string, unknown> } })?.runtime?.env;
+  if (localsEnv && typeof localsEnv === 'object') {
+    Object.assign(merged, localsEnv);
+  }
 
-const pickString = (localsEnv: Record<string, unknown>, ...keys: string[]): string => {
+  try {
+    const mod = await import('cloudflare:workers');
+    const workerEnv = (mod as { env?: Record<string, unknown> })?.env;
+    if (workerEnv && typeof workerEnv === 'object') {
+      Object.assign(merged, workerEnv);
+    }
+  } catch {
+    // Mimo Cloudflare Workers runtime
+  }
+
+  return merged;
+};
+
+const pickString = (envObj: Record<string, unknown>, ...keys: string[]): string => {
   for (const key of keys) {
-    const val = cfEnv[key] ?? localsEnv[key] ?? import.meta.env?.[key] ?? nodeEnv[key];
+    const val = envObj[key] ?? (import.meta.env as Record<string, unknown> | undefined)?.[key];
     if (typeof val === 'string' && val.trim() !== '') {
       return val.trim();
     }
@@ -37,12 +64,9 @@ const pickString = (localsEnv: Record<string, unknown>, ...keys: string[]): stri
   return '';
 };
 
-const pickBucket = (
-  localsEnv: Record<string, unknown>,
-  ...keys: string[]
-): R2BucketLike | null => {
+const pickBucket = (envObj: Record<string, unknown>, ...keys: string[]): R2BucketLike | null => {
   for (const key of keys) {
-    const candidate = cfEnv[key] ?? localsEnv[key];
+    const candidate = envObj[key];
     if (
       candidate &&
       typeof candidate === 'object' &&
@@ -54,77 +78,44 @@ const pickBucket = (
   return null;
 };
 
-const isSafeKey = (key: string): boolean => {
-  if (!key || key.length > 512) return false;
-  if (key.startsWith('/') || key.includes('..') || key.includes('\\')) return false;
-  return /^pending\/\d{4}-\d{2}\/[a-zA-Z0-9._-]+$/.test(key);
-};
-
 export const GET: APIRoute = async ({ request, cookies, locals }) => {
-  const localsRecord = (locals as { runtime?: { env?: Record<string, unknown> } })?.runtime?.env ?? {};
-
-  const adminToken = pickString(
-    localsRecord,
-    'SUBMISSIONS_ADMIN_TOKEN',
-    'ADMIN_REVIEW_TOKEN',
-    'ADMIN_PASSWORD'
-  );
-
-  const cookieToken = String(cookies.get('ga_sub_admin_auth')?.value ?? '').trim();
-  const authHeader = String(request.headers.get('authorization') ?? '').trim();
-  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
-    ? authHeader.slice(7).trim()
-    : '';
-  const headerToken = String(request.headers.get('x-admin-token') ?? '').trim();
-
-  const providedToken = cookieToken || bearerToken || headerToken;
-  if (!adminToken || providedToken !== adminToken) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-      },
-    });
-  }
-
-  const url = new URL(request.url);
-  const key = String(url.searchParams.get('key') ?? '').trim();
-
-  if (!isSafeKey(key)) {
-    return new Response(JSON.stringify({ error: 'Invalid key parameter.' }), {
-      status: 400,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-      },
-    });
-  }
-
-  const bucket = pickBucket(localsRecord, 'R2_QUARANTINE');
-  if (!bucket) {
-    return new Response(
-      JSON.stringify({ error: 'R2_QUARANTINE binding is not available.' }),
-      {
-        status: 500,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
-        },
-      }
-    );
-  }
-
   try {
+    const envObj = await getRuntimeEnv(locals);
+
+    const adminToken = pickString(
+      envObj,
+      'SUBMISSIONS_ADMIN_TOKEN',
+      'ADMIN_REVIEW_TOKEN',
+      'ADMIN_PASSWORD'
+    );
+
+    const cookieToken = String(cookies.get('ga_sub_admin_auth')?.value ?? '').trim();
+    const authHeader = String(request.headers.get('authorization') ?? '').trim();
+    const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const headerToken = String(request.headers.get('x-admin-token') ?? '').trim();
+
+    const providedToken = cookieToken || bearerToken || headerToken;
+    if (!adminToken || providedToken !== adminToken) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+
+    const url = new URL(request.url);
+    const key = String(url.searchParams.get('key') ?? '').trim();
+
+    if (!isSafeKey(key)) {
+      return jsonResponse(400, { error: 'Invalid key parameter.' });
+    }
+
+    const bucket = pickBucket(envObj, 'R2_QUARANTINE');
+    if (!bucket) {
+      return jsonResponse(500, { error: 'R2_QUARANTINE binding is not available.' });
+    }
+
     const obj = await bucket.get(key);
     if (!obj || !obj.body) {
-      return new Response(JSON.stringify({ error: 'Object not found in quarantine.' }), {
-        status: 404,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
-        },
-      });
+      return jsonResponse(404, { error: 'Object not found in quarantine.' });
     }
 
     const headers = new Headers();
@@ -141,15 +132,9 @@ export const GET: APIRoute = async ({ request, cookies, locals }) => {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return new Response(
-      JSON.stringify({ error: 'Failed to read object from R2_QUARANTINE.', detail: message }),
-      {
-        status: 500,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
-        },
-      }
-    );
+    return jsonResponse(500, {
+      error: 'Unhandled error in photo endpoint.',
+      detail: message,
+    });
   }
 };
