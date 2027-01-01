@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { env as cfEnv } from 'cloudflare:workers';
 
 export const prerender = false;
 
@@ -29,26 +30,17 @@ const isSafeKey = (key: string): boolean => {
   return /^pending\/\d{4}-\d{2}\/[a-zA-Z0-9._-]+$/.test(key);
 };
 
-const getRuntimeEnv = async (locals: unknown): Promise<Record<string, unknown>> => {
+const getEnvMap = (): Record<string, unknown> => {
   const merged: Record<string, unknown> = {};
 
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    Object.assign(merged, import.meta.env as Record<string, unknown>);
+  }
   if (typeof process !== 'undefined' && process?.env) {
     Object.assign(merged, process.env);
   }
-
-  const localsEnv = (locals as { runtime?: { env?: Record<string, unknown> } })?.runtime?.env;
-  if (localsEnv && typeof localsEnv === 'object') {
-    Object.assign(merged, localsEnv);
-  }
-
-  try {
-    const mod = await import('cloudflare:workers');
-    const workerEnv = (mod as { env?: Record<string, unknown> })?.env;
-    if (workerEnv && typeof workerEnv === 'object') {
-      Object.assign(merged, workerEnv);
-    }
-  } catch {
-    // Mimo Cloudflare Workers runtime
+  if (cfEnv && typeof cfEnv === 'object') {
+    Object.assign(merged, cfEnv as Record<string, unknown>);
   }
 
   return merged;
@@ -56,7 +48,7 @@ const getRuntimeEnv = async (locals: unknown): Promise<Record<string, unknown>> 
 
 const pickString = (envObj: Record<string, unknown>, ...keys: string[]): string => {
   for (const key of keys) {
-    const val = envObj[key] ?? (import.meta.env as Record<string, unknown> | undefined)?.[key];
+    const val = envObj[key];
     if (typeof val === 'string' && val.trim() !== '') {
       return val.trim();
     }
@@ -78,9 +70,9 @@ const pickBucket = (envObj: Record<string, unknown>, ...keys: string[]): R2Bucke
   return null;
 };
 
-export const GET: APIRoute = async ({ request, cookies, locals }) => {
+export const GET: APIRoute = async ({ request, cookies }) => {
   try {
-    const envObj = await getRuntimeEnv(locals);
+    const envObj = getEnvMap();
 
     const adminToken = pickString(
       envObj,
