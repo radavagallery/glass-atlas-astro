@@ -371,6 +371,7 @@ const i18nPayload = {
     openPagePrefix: 'Otvoriť stranu',
     kartotekaEyebrow: 'Kartotéka',
     kartotekaHeading: 'Priradené vázy na strane',
+    addPagePhotoBtn: '+ Pridať vázu na stranu',
     loadingNotice: 'Načítavam údaje zo Supabase…',
     emptyPage: 'Na tejto strane zatiaľ nie sú priradené vázy.',
     goCatalog: 'Prejsť do katalógu →',
@@ -399,6 +400,7 @@ const i18nPayload = {
     openPagePrefix: 'Open page',
     kartotekaEyebrow: 'Index',
     kartotekaHeading: 'Vases assigned to page',
+    addPagePhotoBtn: '+ Add vase to page',
     loadingNotice: 'Loading data from Supabase…',
     emptyPage: 'No vases have been assigned to this page yet.',
     goCatalog: 'Go to catalog →',
@@ -427,6 +429,7 @@ const i18nPayload = {
     openPagePrefix: 'Otevřít stranu',
     kartotekaEyebrow: 'Kartotéka',
     kartotekaHeading: 'Přiřazené vázy na stránce',
+    addPagePhotoBtn: '+ Přidat vázu na stranu',
     loadingNotice: 'Načítám data ze Supabase…',
     emptyPage: 'Na této stránce zatím nejsou přiřazeny žádné vázy.',
     goCatalog: 'Přejít do katalogu →',
@@ -440,7 +443,7 @@ const i18nPayload = {
 };
 ---
 
-<Layout title={`${editionLabel} – Strana ${pageNum} | Glass Atlas`}>
+<Layout title={`${editionLabel} – Strana ${pageNum} | Glass Atlas`} hideMyPhoto={true}>
   <section
     id="cataloguePageRoot"
     data-supabase-url={SUPABASE_URL}
@@ -631,14 +634,32 @@ const i18nPayload = {
       </figure>
 
       <div class="xl:col-span-6 bg-forest-light/45 border border-forest-hover rounded-3xl p-5 sm:p-6 space-y-5">
-        <div class="flex flex-wrap items-end justify-between gap-2 border-b border-forest-hover pb-3.5">
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-forest-hover pb-3.5">
           <div>
             <p data-pg-i18n="kartotekaEyebrow" class="text-[11px] uppercase tracking-widest text-gold/80 font-semibold">Kartotéka</p>
             <h2 data-pg-i18n="kartotekaHeading" class="font-display text-2xl sm:text-3xl text-cream">Priradené vázy na strane</h2>
           </div>
-          <span id="kartotekaCountLabel" class="text-xs text-cream/60">
-            {entries.length} {pluralizePolozka(entries.length, 'sk')}
-          </span>
+          <div class="flex items-center gap-2.5">
+            <span id="kartotekaCountLabel" class="text-xs text-cream/60">
+              {entries.length} {pluralizePolozka(entries.length, 'sk')}
+            </span>
+            <button
+              type="button"
+              id="addPagePhotoBtn"
+              data-open-submission-modal
+              data-target-type="catalogue_page"
+              data-catalogue-page-id={matchedPage?.id ? String(matchedPage.id) : ''}
+              data-label={`${editionLabel} – Strana ${pageNum}`}
+              data-target-path={`/katalogy/skupina/${series}/${safeSlug}/strana-${pageNum}/`}
+              data-series={series}
+              data-catalogue-slug={safeSlug}
+              data-page-slug={`strana-${pageNum}`}
+              data-page-number={String(pageNum)}
+              class="inline-flex items-center gap-1.5 bg-forest hover:bg-forest-hover text-gold border border-gold/50 hover:border-gold text-xs font-semibold px-3 py-1.5 rounded-full transition cursor-pointer"
+            >
+              <span data-pg-i18n="addPagePhotoBtn">+ Pridať vázu na stranu</span>
+            </button>
+          </div>
         </div>
 
         <div id="kartotekaStatusNotice" data-pg-i18n="loadingNotice" class="hidden text-xs text-gold/80">
@@ -793,6 +814,7 @@ const i18nPayload = {
     (() => {
       const root = document.getElementById('cataloguePageRoot');
       const gridSection = document.getElementById('scanAndCardsGrid');
+      const addPagePhotoBtn = document.getElementById('addPagePhotoBtn');
       if (!root) return;
 
       const supabaseUrl = root.dataset.supabaseUrl || '';
@@ -834,6 +856,25 @@ const i18nPayload = {
       if (initialPayload) {
         payloadCache.set(String(initialPayload.id ?? currentIdx), initialPayload);
       }
+
+      const syncSubmissionBtn = (navItem, pNum) => {
+        if (!addPagePhotoBtn) return;
+        const pageId = navItem?.id ?? initialPayload?.id ?? '';
+        const targetPath = navItem?.href || window.location.pathname;
+        const parts = targetPath.split('/').filter(Boolean);
+        const seriesSlug = parts[2] || '';
+        const catalogSlug = parts[3] || '';
+        const pageSlug = parts[4] || `strana-${pNum}`;
+
+        addPagePhotoBtn.setAttribute('data-target-type', 'catalogue_page');
+        addPagePhotoBtn.setAttribute('data-catalogue-page-id', pageId ? String(pageId) : '');
+        addPagePhotoBtn.setAttribute('data-label', `${edition} – Strana ${pNum}`);
+        addPagePhotoBtn.setAttribute('data-target-path', targetPath);
+        addPagePhotoBtn.setAttribute('data-series', seriesSlug);
+        addPagePhotoBtn.setAttribute('data-catalogue-slug', catalogSlug);
+        addPagePhotoBtn.setAttribute('data-page-slug', pageSlug);
+        addPagePhotoBtn.setAttribute('data-page-number', String(pNum));
+      };
 
       const pluralizeVazaClient = (count, lang) => {
         const n = Math.abs(Number(count) || 0);
@@ -1191,6 +1232,8 @@ const i18nPayload = {
         const pNum = nav?.pageNum ?? initialPayload?.pageNum ?? 1;
         const pagePrefix = pack.pagePrefix || 'Strana';
 
+        syncSubmissionBtn(nav, pNum);
+
         if (breadcrumbLabel) breadcrumbLabel.textContent = `${pagePrefix} ${pNum}`;
         if (mainHeading) mainHeading.textContent = `${pagePrefix} ${pNum}`;
         if (previewCaption) previewCaption.textContent = `${edition} • ${pagePrefix} ${pNum} (${currentIdx + 1}/${pages.length})`;
@@ -1239,6 +1282,8 @@ const i18nPayload = {
         syncPills();
 
         const pNum = nav?.pageNum ?? currentIdx + 1;
+        syncSubmissionBtn(nav, pNum);
+
         if (breadcrumbLabel) breadcrumbLabel.textContent = `${pagePrefix} ${pNum}`;
         if (mainHeading) mainHeading.textContent = `${pagePrefix} ${pNum}`;
         if (previewCaption) previewCaption.textContent = `${edition} • ${pagePrefix} ${pNum} (${currentIdx + 1}/${pages.length})`;

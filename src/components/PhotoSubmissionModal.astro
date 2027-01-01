@@ -1,0 +1,563 @@
+---
+export interface Props {
+  id?: string;
+}
+
+const { id = 'photoSubmissionModal' } = Astro.props;
+---
+
+<div
+  id={id}
+  class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex items-center justify-center overflow-y-auto"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby={`${id}Title`}
+>
+  <div class="bg-forest border border-forest-hover rounded-3xl max-w-xl w-full p-5 sm:p-6 space-y-5 shadow-2xl my-auto">
+    <div class="flex items-start justify-between gap-4 border-b border-forest-hover pb-3.5">
+      <div>
+        <p data-sub-i18n="eyebrow" class="text-[11px] uppercase tracking-widest text-gold font-semibold">
+          Komunitný archív
+        </p>
+        <h2 id={`${id}Title`} data-sub-i18n="title" class="font-display text-2xl text-cream mt-0.5">
+          Pridať fotografiu do archívu
+        </h2>
+        <p data-sub-context class="text-xs text-cream/60 mt-1"></p>
+      </div>
+      <button
+        type="button"
+        data-sub-close
+        class="px-3 py-1 rounded-full text-xs bg-forest-light/70 border border-forest-hover text-cream/80 hover:text-gold hover:border-gold/60 transition cursor-pointer"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form data-sub-form class="space-y-4">
+      <!-- Honeypot proti botom -->
+      <input
+        type="text"
+        name="website"
+        tabindex="-1"
+        autocomplete="off"
+        class="hidden"
+        aria-hidden="true"
+      />
+
+      <input type="hidden" name="target_type" value="general" />
+      <input type="hidden" name="item_id" value="" />
+      <input type="hidden" name="catalogue_page_id" value="" />
+      <input type="hidden" name="slot_number" value="" />
+      <input type="hidden" name="target_path" value="" />
+      <input type="hidden" name="context_json" value="{}" />
+
+      <!-- Výber súboru -->
+      <div class="space-y-1.5">
+        <label data-sub-i18n="photoLabel" class="block text-xs font-semibold text-gold">
+          Fotografia *
+        </label>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+          required
+          data-sub-file
+          class="block w-full text-xs text-cream/80 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-gold/50 file:text-xs file:font-semibold file:bg-forest-light file:text-gold hover:file:bg-forest-hover cursor-pointer"
+        />
+        <p data-sub-file-meta class="text-[11px] text-cream/55"></p>
+        <div data-sub-preview-wrap class="hidden rounded-2xl overflow-hidden border border-forest-hover bg-forest/70 p-2">
+          <img data-sub-preview alt="Náhľad" class="max-h-52 mx-auto object-contain rounded-xl" />
+        </div>
+      </div>
+
+      <!-- Meno autora návrhu (hlavne pri voľnom príspevku / chýbajúcom slote) -->
+      <div data-sub-designer-wrap class="space-y-1">
+        <label data-sub-i18n="designerLabel" class="block text-[11px] text-cream/70">
+          Autor návrhu / sklár (voliteľné)
+        </label>
+        <input
+          type="text"
+          name="designer_name"
+          maxlength="80"
+          placeholder="napr. František Kopecký, Ladislav Oliva"
+          class="w-full rounded-xl bg-forest-light/50 border border-forest-hover px-3 py-2 text-xs text-cream focus:outline-none focus:border-gold"
+        />
+      </div>
+
+      <!-- Voliteľné údaje pri variante / voľnom príspevku -->
+      <div data-sub-variant-fields class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="space-y-1">
+          <label data-sub-i18n="colorLabel" class="block text-[11px] text-cream/70">Farba (voliteľné)</label>
+          <input
+            type="text"
+            name="color_raw"
+            maxlength="80"
+            placeholder="napr. smaragdová"
+            class="w-full rounded-xl bg-forest-light/50 border border-forest-hover px-3 py-2 text-xs text-cream focus:outline-none focus:border-gold"
+          />
+        </div>
+        <div class="space-y-1">
+          <label data-sub-i18n="heightLabel" class="block text-[11px] text-cream/70">Výška cm (voliteľné)</label>
+          <input
+            type="number"
+            name="height_cm"
+            step="0.1"
+            min="1"
+            max="200"
+            placeholder="24"
+            class="w-full rounded-xl bg-forest-light/50 border border-forest-hover px-3 py-2 text-xs text-cream focus:outline-none focus:border-gold"
+          />
+        </div>
+        <div class="space-y-1">
+          <label data-sub-i18n="uvLabel" class="block text-[11px] text-cream/70">UV reakcia</label>
+          <select
+            name="uv_reactive"
+            class="w-full rounded-xl bg-forest-light/50 border border-forest-hover px-3 py-2 text-xs text-cream focus:outline-none focus:border-gold"
+          >
+            <option value="">—</option>
+            <option value="true" data-sub-i18n="uvYes">Áno</option>
+            <option value="false" data-sub-i18n="uvNo">Nie</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dobrovoľný credit -->
+      <div class="space-y-1.5">
+        <label data-sub-i18n="creditLabel" class="block text-xs font-semibold text-gold">
+          Ako ťa máme podpísať? (voliteľné)
+        </label>
+        <input
+          type="text"
+          name="credit_name"
+          maxlength="60"
+          data-sub-credit-input
+          placeholder="Meno, prezývka alebo nechaj prázdne"
+          class="w-full rounded-xl bg-forest-light/50 border border-forest-hover px-3 py-2 text-xs text-cream focus:outline-none focus:border-gold"
+        />
+        <p data-sub-credit-warn class="hidden text-[11px] text-amber-300/90"></p>
+        <div class="rounded-xl bg-forest/75 border border-forest-hover/80 px-3 py-2 text-[11px] text-cream/80">
+          <span data-sub-i18n="previewPrefix" class="text-gold/80 font-semibold mr-1">Náhľad kreditu:</span>
+          <span data-sub-credit-preview></span>
+        </div>
+      </div>
+
+      <!-- Povinný súhlas -->
+      <label class="flex items-start gap-2.5 text-xs text-cream/80 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          name="consent"
+          value="true"
+          required
+          class="mt-0.5 accent-[#d4af37] shrink-0"
+        />
+        <span data-sub-i18n="consentCheckbox" class="leading-relaxed"></span>
+      </label>
+
+      <p data-sub-i18n="consentRemoveNote" class="text-[11px] text-cream/55 leading-snug"></p>
+
+      <div data-sub-status class="hidden rounded-xl px-3.5 py-2.5 text-xs"></div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-forest-hover">
+        <button
+          type="button"
+          data-sub-close
+          data-sub-i18n="cancel"
+          class="px-4 py-2 rounded-xl text-xs bg-forest-light/60 border border-forest-hover text-cream/80 hover:text-cream transition cursor-pointer"
+        >
+          Zrušiť
+        </button>
+        <button
+          type="submit"
+          data-sub-submit
+          data-sub-i18n="submit"
+          class="px-5 py-2 rounded-xl text-xs font-semibold bg-gold text-forest hover:bg-gold-hover transition cursor-pointer disabled:opacity-50"
+        >
+          Odoslať na schválenie
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script is:inline define:vars={{ modalId: id }}>
+  (() => {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+
+    const form = modal.querySelector('[data-sub-form]');
+    const fileInput = modal.querySelector('[data-sub-file]');
+    const fileMeta = modal.querySelector('[data-sub-file-meta]');
+    const previewWrap = modal.querySelector('[data-sub-preview-wrap]');
+    const previewImg = modal.querySelector('[data-sub-preview]');
+    const designerWrap = modal.querySelector('[data-sub-designer-wrap]');
+    const creditInput = modal.querySelector('[data-sub-credit-input]');
+    const creditWarn = modal.querySelector('[data-sub-credit-warn]');
+    const creditPreview = modal.querySelector('[data-sub-credit-preview]');
+    const contextEl = modal.querySelector('[data-sub-context]');
+    const variantFields = modal.querySelector('[data-sub-variant-fields]');
+    const statusEl = modal.querySelector('[data-sub-status]');
+    const submitBtn = modal.querySelector('[data-sub-submit]');
+
+    const LEET_MAP = {
+      '0': 'o',
+      '1': 'i',
+      '3': 'e',
+      '4': 'a',
+      '5': 's',
+      '7': 't',
+      '@': 'a',
+      '$': 's',
+    };
+
+    const FORBIDDEN_PATTERNS = [
+      /https?:\/\//i,
+      /www\./i,
+      /[<>]/,
+      /\b(kurv\w*|pic\w*|pica\w*|kokot\w*|jeb\w*|chuj\w*|debil\w*|idiot\w*|kret\w*|zmrd\w*|curak\w*|svin\w*|suka\w*|hovn\w*)\b/i,
+      /\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|dick\w*|cock\w*|nigg\w*|fagg\w*|whore\w*|slut\w*)\b/i,
+      /\b(nazi\w*|hitler\w*|kkk|spam\w*|admin\w*|moderator\w*|glass\s*atlas)\b/i,
+      /(.)\1{5,}/,
+    ];
+
+    const foldForFilter = (input) =>
+      String(input || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[013457@$]/g, (ch) => LEET_MAP[ch] ?? ch)
+        .replace(/[^a-z0-9\s._-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const checkCreditPreview = (raw) => {
+      const cleaned = String(raw || '')
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60);
+      if (!cleaned) return { value: '', flagged: false };
+      const folded = foldForFilter(cleaned);
+      if (!folded || folded.length < 2) return { value: '', flagged: true };
+      const flagged = FORBIDDEN_PATTERNS.some((re) => re.test(cleaned) || re.test(folded));
+      return { value: flagged ? '' : cleaned, flagged };
+    };
+
+    const I18N = {
+      sk: {
+        eyebrow: 'Komunitný archív',
+        title: 'Pridať fotografiu do archívu',
+        photoLabel: 'Fotografia *',
+        designerLabel: 'Autor návrhu / sklár (voliteľné)',
+        colorLabel: 'Farba (voliteľné)',
+        heightLabel: 'Výška cm (voliteľné)',
+        uvLabel: 'UV reakcia',
+        uvYes: 'Áno',
+        uvNo: 'Nie',
+        creditLabel: 'Ako ťa máme podpísať? (voliteľné)',
+        creditFlaggedWarn: 'Zadaný podpis neprešiel filtrom — uloží sa ako anonymný kredit (môže byť upravený pri schválení).',
+        previewPrefix: 'Náhľad kreditu:',
+        consentCheckbox:
+          'Potvrdzujem, že som autorom tejto fotografie (alebo mám súhlas autora na jej zverejnenie) a súhlasím s jej bezplatným a nevýhradným zobrazením v archíve Glass Atlas vrátane zobrazenia uvedeného kreditu.',
+        consentRemoveNote:
+          'Zverejnenie mena je dobrovoľné. Fotografiu alebo uvedený kredit môžeš kedykoľvek nechať odstrániť cez kontakt na stránke.',
+        cancel: 'Zrušiť',
+        submit: 'Odoslať na schválenie',
+        converting: 'Premieňam na WebP…',
+        uploading: 'Odosielam do karantény…',
+        duplicate: 'Táto fotografia už bola odoslaná alebo je v archíve.',
+        errorGeneric: 'Nepodarilo sa odoslať fotografiu. Skús to znova.',
+        success: 'Ďakujeme! Fotografia je v karanténe a čaká na schválenie.',
+        creditNamed: (n) => `Foto: ${n} · Ďakujeme za doplnenie do archívu.`,
+        creditAnon: 'Foto od návštevníka · Ďakujeme za doplnenie do archívu.',
+        ctxGeneral: 'Voľný príspevok mimo katalógového slotu',
+        ctxMissing: (page, slot) => `Doplnenie pozície #${slot || '?'} (${page || 'katalóg'})`,
+        ctxPage: (page) => `Doplnenie strany katalógu: ${page || 'strana'}`,
+        ctxVariant: (title) => `Nový farebný variant: ${title || 'položka'}`,
+      },
+      en: {
+        eyebrow: 'Community Archive',
+        title: 'Contribute a photo to the archive',
+        photoLabel: 'Photo *',
+        designerLabel: 'Designer / glassmaker (optional)',
+        colorLabel: 'Color (optional)',
+        heightLabel: 'Height cm (optional)',
+        uvLabel: 'UV reaction',
+        uvYes: 'Yes',
+        uvNo: 'No',
+        creditLabel: 'How should we credit you? (optional)',
+        creditFlaggedWarn: 'The entered credit did not pass the filter — it will fall back to anonymous (may be adjusted on review).',
+        previewPrefix: 'Credit preview:',
+        consentCheckbox:
+          'I confirm that I am the author of this photo (or have the author’s permission to share it) and I agree to its free, non-exclusive display in the Glass Atlas archive, including the credit text shown above.',
+        consentRemoveNote:
+          'Credit is voluntary. You can request removal of the photo or credit at any time via the contact on the site.',
+        cancel: 'Cancel',
+        submit: 'Submit for review',
+        converting: 'Converting to WebP…',
+        uploading: 'Uploading to quarantine…',
+        duplicate: 'This photo has already been submitted or is in the archive.',
+        errorGeneric: 'Could not submit photo. Please try again.',
+        success: 'Thank you! Your photo is in quarantine awaiting review.',
+        creditNamed: (n) => `Photo courtesy of ${n}. Thank you for contributing to the archive.`,
+        creditAnon: 'Photo from a visitor · Thank you for contributing to the archive.',
+        ctxGeneral: 'General submission outside a catalog slot',
+        ctxMissing: (page, slot) => `Missing slot #${slot || '?'} (${page || 'catalog'})`,
+        ctxPage: (page) => `Catalog page submission: ${page || 'page'}`,
+        ctxVariant: (title) => `New color variant: ${title || 'item'}`,
+      },
+      cs: {
+        eyebrow: 'Komunitní archiv',
+        title: 'Přidat fotografii do archivu',
+        photoLabel: 'Fotografie *',
+        designerLabel: 'Autor návrhu / sklář (volitelné)',
+        colorLabel: 'Barva (volitelné)',
+        heightLabel: 'Výška cm (volitelné)',
+        uvLabel: 'UV reakce',
+        uvYes: 'Ano',
+        uvNo: 'Ne',
+        creditLabel: 'Jak vás máme podepsat? (volitelné)',
+        creditFlaggedWarn: 'Zadaný podpis neprošel filtrem — uloží se jako anonymní kredit (lze upravit při schválení).',
+        previewPrefix: 'Náhled kreditu:',
+        consentCheckbox:
+          'Potvrzuji, že jsem autorem této fotografie (nebo mám souhlas autora k jejímu zveřejnění) a souhlasím s jejím bezplatným a nevýhradním zobrazením v archivu Glass Atlas včetně uvedeného kreditu.',
+        consentRemoveNote:
+          'Zveřejnění jména je dobrovolné. Fotografii nebo uvedený kredit můžete kdykoli nechat odstranit přes kontakt na stránce.',
+        cancel: 'Zrušit',
+        submit: 'Odeslat ke schválení',
+        converting: 'Převádím na WebP…',
+        uploading: 'Odesílám do karantény…',
+        duplicate: 'Tato fotografie již byla odeslána nebo je v archivu.',
+        errorGeneric: 'Nepodařilo se odeslat fotografii. Zkuste to znovu.',
+        success: 'Děkujeme! Fotografie je v karanténě a čeká na schválení.',
+        creditNamed: (n) => `Foto: ${n} · Děkujeme za doplnění do archivu.`,
+        creditAnon: 'Foto od návštěvníka · Děkujeme za doplnění do archivu.',
+        ctxGeneral: 'Volný příspěvek mimo katalogový slot',
+        ctxMissing: (page, slot) => `Doplnění pozice #${slot || '?'} (${page || 'katalog'})`,
+        ctxPage: (page) => `Doplnění strany katalogu: ${page || 'strana'}`,
+        ctxVariant: (title) => `Nová barevná varianta: ${title || 'položka'}`,
+      },
+    };
+
+    const getLang = () => {
+      try {
+        const s = localStorage.getItem('ga_lang');
+        if (s === 'en' || s === 'cs' || s === 'sk') return s;
+      } catch {}
+      const l = document.documentElement.lang;
+      return l === 'en' || l === 'cs' ? l : 'sk';
+    };
+
+    let currentLang = getLang();
+    let currentMeta = { targetType: 'general', label: '', slotNumber: '', targetPath: '' };
+    let convertedBlob = null;
+
+    const updateCreditPreview = () => {
+      const pack = I18N[currentLang] || I18N.sk;
+      const checked = checkCreditPreview(creditInput?.value || '');
+      if (creditPreview) {
+        creditPreview.textContent = checked.value ? pack.creditNamed(checked.value) : pack.creditAnon;
+      }
+      if (creditWarn) {
+        creditWarn.textContent = checked.flagged ? pack.creditFlaggedWarn : '';
+        creditWarn.classList.toggle('hidden', !checked.flagged);
+      }
+    };
+
+    const applyI18n = (lang) => {
+      currentLang = lang === 'en' || lang === 'cs' || lang === 'sk' ? lang : getLang();
+      const pack = I18N[currentLang] || I18N.sk;
+
+      modal.querySelectorAll('[data-sub-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-sub-i18n');
+        if (key && typeof pack[key] === 'string') {
+          el.textContent = pack[key];
+        }
+      });
+
+      if (contextEl) {
+        const pathSuffix = currentMeta.targetPath ? ` · ${currentMeta.targetPath}` : '';
+        if (currentMeta.targetType === 'missing_slot') {
+          contextEl.textContent = pack.ctxMissing(currentMeta.label, currentMeta.slotNumber) + pathSuffix;
+        } else if (currentMeta.targetType === 'catalogue_page') {
+          contextEl.textContent = pack.ctxPage(currentMeta.label) + pathSuffix;
+        } else if (currentMeta.targetType === 'variant') {
+          contextEl.textContent = pack.ctxVariant(currentMeta.label) + pathSuffix;
+        } else {
+          contextEl.textContent = (currentMeta.label || pack.ctxGeneral) + pathSuffix;
+        }
+      }
+      updateCreditPreview();
+    };
+
+    const setStatus = (msg, kind) => {
+      if (!statusEl) return;
+      if (!msg) {
+        statusEl.classList.add('hidden');
+        statusEl.textContent = '';
+        return;
+      }
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = msg;
+      statusEl.className =
+        'rounded-xl px-3.5 py-2.5 text-xs border ' +
+        (kind === 'ok'
+          ? 'bg-emerald-950/60 border-emerald-400/50 text-emerald-200'
+          : 'bg-red-950/60 border-red-400/50 text-red-200');
+    };
+
+    const convertToWebp = async (file) => {
+      const maxDim = 2000;
+      const bitmap = await createImageBitmap(file);
+      let { width, height } = bitmap;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+
+      return await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('Blob failed'))),
+          'image/webp',
+          0.85
+        );
+      });
+    };
+
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      convertedBlob = null;
+      setStatus('', '');
+      if (!file) {
+        previewWrap?.classList.add('hidden');
+        if (fileMeta) fileMeta.textContent = '';
+        return;
+      }
+      const pack = I18N[currentLang] || I18N.sk;
+      if (fileMeta) fileMeta.textContent = pack.converting;
+      try {
+        convertedBlob = await convertToWebp(file);
+        const kb = Math.round(convertedBlob.size / 1024);
+        if (fileMeta) fileMeta.textContent = `WebP · ${kb} KB`;
+        if (previewImg && previewWrap) {
+          previewImg.src = URL.createObjectURL(convertedBlob);
+          previewWrap.classList.remove('hidden');
+        }
+      } catch {
+        if (fileMeta) fileMeta.textContent = pack.errorGeneric;
+      }
+    });
+
+    creditInput?.addEventListener('input', updateCreditPreview);
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pack = I18N[currentLang] || I18N.sk;
+      if (!convertedBlob) {
+        setStatus(pack.errorGeneric, 'err');
+        return;
+      }
+
+      const fd = new FormData(form);
+      fd.set('lang', currentLang);
+      fd.set('photo', new File([convertedBlob], 'submission.webp', { type: 'image/webp' }));
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = pack.uploading;
+      }
+      setStatus('', '');
+
+      try {
+        const res = await fetch('/api/submissions', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409 || data?.error === 'duplicate_photo') {
+          setStatus(pack.duplicate, 'err');
+          return;
+        }
+        if (!res.ok || !data?.ok) {
+          setStatus(pack.errorGeneric, 'err');
+          return;
+        }
+        setStatus(pack.success, 'ok');
+        form.reset();
+        convertedBlob = null;
+        previewWrap?.classList.add('hidden');
+        if (fileMeta) fileMeta.textContent = '';
+        updateCreditPreview();
+      } catch {
+        setStatus(pack.errorGeneric, 'err');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = pack.submit;
+        }
+      }
+    });
+
+    const closeModal = () => modal.classList.add('hidden');
+    modal.querySelectorAll('[data-sub-close]').forEach((btn) => {
+      btn.addEventListener('click', closeModal);
+    });
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    window.addEventListener('ga:langchange', (e) => {
+      applyI18n(e?.detail?.lang);
+    });
+
+    window.openPhotoSubmissionModal = (opts = {}) => {
+      form?.reset();
+      convertedBlob = null;
+      previewWrap?.classList.add('hidden');
+      if (fileMeta) fileMeta.textContent = '';
+      setStatus('', '');
+
+      const targetType =
+        opts.targetType === 'missing_slot' ||
+        opts.targetType === 'variant' ||
+        opts.targetType === 'catalogue_page'
+          ? opts.targetType
+          : 'general';
+
+      const targetPath = opts.targetPath ? String(opts.targetPath) : window.location.pathname;
+
+      currentMeta = {
+        targetType,
+        label: opts.label || '',
+        slotNumber: opts.slotNumber ? String(opts.slotNumber) : '',
+        targetPath,
+      };
+
+      form.elements.target_type.value = targetType;
+      form.elements.item_id.value = targetType === 'general' ? '' : opts.itemId ? String(opts.itemId) : '';
+      form.elements.catalogue_page_id.value =
+        (targetType === 'missing_slot' || targetType === 'catalogue_page') && opts.cataloguePageId
+          ? String(opts.cataloguePageId)
+          : '';
+      form.elements.slot_number.value =
+        targetType === 'missing_slot' ? currentMeta.slotNumber : '';
+      form.elements.target_path.value = targetPath;
+      form.elements.context_json.value = JSON.stringify(opts.contextMeta || {});
+      form.elements.designer_name.value = opts.designerName ? String(opts.designerName) : '';
+
+      designerWrap?.classList.toggle('hidden', targetType === 'variant');
+      variantFields?.classList.toggle('hidden', targetType === 'missing_slot');
+      applyI18n(getLang());
+      modal.classList.remove('hidden');
+    };
+
+    // Prehraj prípadné kliknutia zachytené pred načítaním modalu
+    const queued = Array.isArray(window.__gaSubmissionQueue) ? window.__gaSubmissionQueue.splice(0) : [];
+    applyI18n(currentLang);
+    if (queued.length) {
+      window.openPhotoSubmissionModal(queued[queued.length - 1]);
+    }
+  })();
+</script>

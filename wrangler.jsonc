@@ -8,6 +8,10 @@
     {
       "binding": "R2_BUCKET",
       "bucket_name": "glassatlas-photos"
+    },
+    {
+      "binding": "R2_QUARANTINE",
+      "bucket_name": "glassatlas-quarantine"
     }
   ],
   "kv_namespaces": [

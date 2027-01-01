@@ -1,12 +1,14 @@
 ---
 import '../styles/global.css';
 import { UI_TEXT } from '../lib/i18n';
+import PhotoSubmissionModal from '../components/PhotoSubmissionModal.astro';
 
 interface Props {
   title?: string;
   description?: string;
   canonical?: string;
   ogImage?: string;
+  hideMyPhoto?: boolean;
 }
 
 const {
@@ -14,6 +16,7 @@ const {
   description = 'Informačný a porovnávací archív československého autorského a hutného skla. Vyfiltruj podľa sklárne, dekády, výšky či UV reakcie.',
   canonical = Astro.url.href,
   ogImage = '',
+  hideMyPhoto = false,
 } = Astro.props;
 ---
 
@@ -137,13 +140,17 @@ const {
 
         <!-- Navigácia + jazyky -->
         <nav class="order-2 sm:order-3 flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <a
-            href="/#katalog"
-            data-i18n="navMyPhoto"
-            class="hidden md:inline-flex items-center gap-1.5 bg-forest-light hover:bg-forest-hover text-gold border border-gold/40 hover:border-gold text-xs sm:text-sm font-medium px-3.5 py-2 rounded-full transition"
-          >
-            {UI_TEXT.sk.myPhoto}
-          </a>
+          {!hideMyPhoto && (
+            <button
+              type="button"
+              data-open-submission-modal
+              data-target-type="general"
+              data-i18n="navMyPhoto"
+              class="hidden md:inline-flex items-center gap-1.5 bg-forest-light hover:bg-forest-hover text-gold border border-gold/40 hover:border-gold text-xs sm:text-sm font-medium px-3.5 py-2 rounded-full transition cursor-pointer"
+            >
+              {UI_TEXT.sk.myPhoto}
+            </button>
+          )}
 
           <!-- Prepínač jazykov SK / EN / CS -->
           <div class="flex items-center bg-forest-light/90 border border-forest-hover rounded-full p-0.5 text-[11px] font-semibold">
@@ -172,9 +179,40 @@ const {
       </div>
     </footer>
 
+    <PhotoSubmissionModal id="photoSubmissionModal" />
+
     <script is:inline define:vars={{ uiTextJson: JSON.stringify(UI_TEXT) }}>
       (() => {
         const UI_DICT = JSON.parse(uiTextJson);
+
+        // Bezpečný queue wrapper, kým sa načíta skript modalu
+        if (typeof window.openPhotoSubmissionModal !== 'function') {
+          window.__gaSubmissionQueue = window.__gaSubmissionQueue || [];
+          window.openPhotoSubmissionModal = (opts = {}) => {
+            window.__gaSubmissionQueue.push(opts);
+          };
+        }
+
+        document.querySelectorAll('[data-open-submission-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetPath = btn.getAttribute('data-target-path') || window.location.pathname;
+            window.openPhotoSubmissionModal({
+              targetType: btn.getAttribute('data-target-type') || 'general',
+              itemId: btn.getAttribute('data-item-id') || '',
+              cataloguePageId: btn.getAttribute('data-catalogue-page-id') || '',
+              designerName: btn.getAttribute('data-designer-name') || '',
+              label: btn.getAttribute('data-label') || '',
+              targetPath,
+              sourceUrl: window.location.href,
+              contextMeta: {
+                series: btn.getAttribute('data-series') || '',
+                catalogueSlug: btn.getAttribute('data-catalogue-slug') || '',
+                pageSlug: btn.getAttribute('data-page-slug') || '',
+                pageNumber: btn.getAttribute('data-page-number') || '',
+              },
+            });
+          });
+        });
 
         const TRANSLATIONS = {
           sk: {
@@ -449,7 +487,7 @@ const {
           });
         });
 
-        // Živé viacjazyčné vyhľadávanie so zväčšenou tabuľkou výsledkov
+        // Živé viacjazyčné vyhľadávanie so zväčšenou rozbaľovacou tabuľkou výsledkov
         const searchWrap = document.getElementById('headerSearchWrap');
         const searchInput = document.getElementById('headerSearchInput');
         const resultsBox = document.getElementById('headerSearchResults');
